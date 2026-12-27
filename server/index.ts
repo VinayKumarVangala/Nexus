@@ -59,10 +59,12 @@ const isHostPc = (req: IncomingMessage) => ['127.0.0.1', '::1', '::ffff:127.0.0.
 const given = (process.env.NEXUS_LINKS ?? '').split(',').map(s => s.trim()).filter(s => /^https?:\/\/[\w.:-]+$/.test(s));
 const addresses = () => given.length || hostKey ? given : (lan ? Object.values(networkInterfaces()).flatMap(l => l ?? []).filter(n => n.family === 'IPv4' && !n.internal).map(n => `http://${n.address}:${port}`) : []);
 wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
-  let host: Host | null = null;
-  let me: Player | null = null, count = 0, since = Date.now();
+  let host: Host | null = null, link: (m: object) => void = () => {};
+  let me: Player | null = null, alive = true, count = 0, since = Date.now();
   const send = (m: object) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); };
   ws.on('error', () => ws.close());
+  // Notices a connection that died without saying so, such as a laptop leaving the Wi-Fi.
+  ws.on('pong', () => { alive = true; }); const beat = setInterval(() => { if (!alive) return ws.terminate(); alive = false; ws.ping(); }, 10_000);
   ws.on('message', buf => {
     if (Date.now() - since > 1000) { count = 0; since = Date.now(); }
     if (++count > 80) return ws.close();
@@ -84,18 +86,22 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       let token = typeof m.token === 'string' ? m.token : '', row = token ? game.store.byToken(token) : null;
       const coat = /^#[0-9a-f]{6}$/i.test(m.coat) ? m.coat : '#c8762b', name = cleanName(m.name);
       if (row && !game.op.allowed(row.id)) { send({ t: 'denied', msg: 'The host removed you from the room. Try again in a few minutes.' }); return ws.close(); }
+      if (!row && m.resume) { send({ t: 'denied', gone: true, msg: 'Your progress is not on this server any more.' }); return ws.close(); }
       if (row) { row.name = name; row.coat = coat; game.store.save(row); } else ({ token, row } = game.store.create(name, coat));
-      me = game.join(row, String(m.room ?? ''), msg => { send(msg); if ((msg as any).t === 'kicked') ws.close(); });
-      send({ t: 'welcome', token, id: row.id, room: me.room, now: Date.now(), profile: game.profile(me), op: game.op.view(me.room, row.id) });
+      link = msg => { send(msg); if ((msg as any).t === 'kicked') ws.close(); };
+      me = game.join(row, String(m.room ?? ''), link, String(m.session ?? '').slice(0, 40));
+      send({ t: 'welcome', token, id: row.id, room: me.room, now: Date.now(), pose: me.pose, profile: game.profile(me), op: game.op.view(me.room, row.id) });
       return;
     }
+    if (me.send !== link) return; // this connection was replaced
     if (m.t === 'move') game.move(me, m.pose);
+    else if (m.t === 'bye') game.leave(me);
     else if (m.t === 'act') send({ t: 'reply', n: m.n, reply: game.act(me, String(m.kind), m.a) });
     else if (m.t === 'chat') game.chat(me, m.msg);
     else if (m.t === 'emote') game.emote(me, m.e);
     else if (m.t === 'board') send({ t: 'board', by: m.by, rows: game.board(me, m.by) });
   });
-  ws.on('close', () => { if (me) game.leave(me); if (host) game.op.hosts.delete(host); });
+  ws.on('close', () => { clearInterval(beat); if (me) game.drop(me, link); if (host) game.op.hosts.delete(host); });
 });
 setInterval(() => {
   const rooms = new Set([...game.players.values()].map(p => p.room));

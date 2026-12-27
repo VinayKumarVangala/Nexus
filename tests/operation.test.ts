@@ -76,3 +76,8 @@ test('with a host key, only the key opens the control room, and it stays the sam
     assert.equal(keys[0], keys[1]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+test('a player who drops out keeps their place, but only for a while and only for the same window', () => {
+  const w = world(['A', 'B']), [a, b] = w.ps; for (const id of TERMS.slice(0, 3)) w.terminal(b, id); const send = (m: object) => { a.sent.push(m); }, p = w.game.join(a.row, 'x', send, 'window-1'); w.put(p, CELLS[0]); w.ms(11_000); assert.ok(w.game.act(p, 'op:lift').ok);
+  w.game.drop(p, send); assert.equal(w.game.players.get(a.row.id), p); w.ms(20_000); w.game.op.tick(); assert.equal(w.S().cells[0], a.row.id, 'still carrying'); const again = w.game.join(a.row, 'x', () => {}, 'window-1'); assert.equal(again, p); assert.equal(p.away, 0); w.game.drop(p, send); assert.equal(p.away, 0, 'the old connection closing late changes nothing');
+  w.game.drop(p, p.send); w.ms(46_000); w.game.op.tick(); assert.equal(w.game.players.has(a.row.id), false); assert.equal(w.S().cells[0], 'here'); const other = w.game.join(a.row, 'x', () => {}, 'window-2'); assert.notEqual(other, p); assert.equal(other.carry, -1);
+});

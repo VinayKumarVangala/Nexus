@@ -14,12 +14,15 @@ import { Store } from './store.ts';
 import type { Row } from './store.ts';
 
 export const ROOM_SIZE = 16;
+/** How long a player's place is kept after their connection drops. */
+export const HOLD_MS = 45_000;
 const TOP_SPEED = 75; // metres per second, above any vehicle, with room for lag
 type Send = (msg: object) => void;
 export type Player = {
   row: Row; room: string; send: Send; pose: Pose; movedAt: number; budget: number; job: Job | null; jobStart: number;
   trial: { gate: number; start: number } | null; chatAt: number; acts: number; actsAt: number; quest: Quest | null;
   signal: number; danger: boolean; carry: number; lockAt: number; seenAt: number; muted: boolean; sentTo: { x: number; z: number; again: number } | null; doing: string; part: Puzzle | null;
+  session: string; away: number;
 };
 type Reply = { ok: boolean; msg?: string;[k: string]: unknown };
 const no = (msg: string): Reply => ({ ok: false, msg });
@@ -43,11 +46,15 @@ export class Game {
   }
   inRoom(room: string) { return [...this.players.values()].filter(p => p.room === room); }
 
-  join(row: Row, want: string, send: Send): Player {
-    const twin = this.players.get(row.id); if (twin) { twin.send({ t: 'kicked' }); this.leave(twin); }
+  join(row: Row, want: string, send: Send, session = ''): Player {
+    const twin = this.players.get(row.id);
+    if (twin && session && twin.session === session) { // the same browser window coming back
+      if (twin.away) this.op.log(twin.room, `${row.name} is back`); twin.send = send; twin.away = 0; twin.seenAt = this.now(); this.op.changed(twin.room); return twin;
+    }
+    if (twin) { twin.send({ t: 'kicked' }); this.leave(twin); }
     const p: Player = {
       row, room: this.roomFor(want), send, movedAt: this.now(), budget: 40, job: null, jobStart: 0, trial: null, chatAt: 0, acts: 0, actsAt: 0, quest: null,
-      signal: 100, danger: false, carry: -1, lockAt: 0, seenAt: this.now(), muted: twin?.muted ?? false, sentTo: null, doing: '', part: null,
+      signal: 100, danger: false, carry: -1, lockAt: 0, seenAt: this.now(), muted: twin?.muted ?? false, sentTo: null, doing: '', part: null, session, away: 0,
       pose: { ...SPAWN, y: 0, r: 0, v: 0, k: '', p: 'cream', on: '' },
     };
     this.players.set(row.id, p);
@@ -55,6 +62,11 @@ export class Game {
     if (this.store.once(row.id, `week:${week}`)) { this.store.score(row, 'weekly', 1); this.store.save(row); }
     this.op.joined(p);
     return p;
+  }
+  /** The connection broke. Their place is kept for a while in case they come back. */
+  drop(p: Player, send: Send) {
+    if (this.players.get(p.row.id) !== p || p.send !== send) return; // already replaced by a newer connection
+    p.away = this.now(); p.send = () => {}; p.pose = { ...p.pose, v: 0 }; this.op.log(p.room, `${p.row.name} lost the connection`, true); this.op.changed(p.room);
   }
   leave(p: Player) { if (this.players.get(p.row.id) !== p) return; this.players.delete(p.row.id); this.op.left(p); }
 
