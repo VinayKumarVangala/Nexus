@@ -1,0 +1,21 @@
+# start-nexus.bat fills in the values. "docker compose up" also works by itself.
+name: nexus
+services:
+  game:
+    build: .
+    image: nexus-game
+    init: true
+    ports:
+      - "${NEXUS_PORT:-4173}:4173"
+    environment:
+      # Addresses friends can open, shown in the control room
+      NEXUS_LINKS: ${NEXUS_LINKS:-}
+    volumes:
+      - saves:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    stop_grace_period: 10s
+volumes:
+  saves:

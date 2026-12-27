@@ -1,0 +1,11 @@
+.git
+.claude
+.npm-cache
+.npmrc
+node_modules
+dist
+data
+docs
+tests
+*.bat
+*.md
