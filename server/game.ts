@@ -70,10 +70,12 @@ export class Game {
   }
   leave(p: Player) { if (this.players.get(p.row.id) !== p) return; this.players.delete(p.row.id); this.op.left(p); }
 
+  saveAll() { for (const p of this.players.values()) this.store.save(p.row); this.op.saveAll(); }
+
   profile(p: Player): Profile {
     const { row } = p, g = this.store.garage();
     return {
-      id: row.id, name: row.name, coat: row.coat, tokens: row.tokens, xp: row.xp, vehicles: row.vehicles, paints: row.paints, items: row.items,
+      id: row.id, code: row.code, name: row.name, coat: row.coat, tokens: row.tokens, xp: row.xp, vehicles: row.vehicles, paints: row.paints, items: row.items,
       tickets: row.tickets, photos: row.photos, raw: row.raw, case: viewCase(row.case), job: p.job, bestTrial: row.bestTrial, quests: row.quests ?? {},
       garage: { owner: g.name, mine: g.owner === row.id, till: g.owner === row.id ? g.till : 0 },
     };

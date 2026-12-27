@@ -79,4 +79,6 @@ export type OpView = {
 };
 export const doneTasks = (o: Pick<OpView, 'steps'>) => TASKS.filter(t => (o.steps[t.id] ?? 0) >= t.steps.length).length;
 export type HostRow = { id: string; name: string; coat: string; place: string; doing: string; signal: number; idle: number; total: number; muted: boolean; carry: boolean; danger: boolean };
-export type HostInfo = { room: string; rooms: { name: string; n: number }[]; rows: HostRow[]; op: OpView };
+/** Whether a match is running, and what progress is stored. */
+export type MatchInfo = { open: boolean; players: number; at: number };
+export type HostInfo = { match: MatchInfo; room: string; rooms: { name: string; n: number }[]; rows: HostRow[]; op: OpView };
