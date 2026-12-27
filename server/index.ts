@@ -141,7 +141,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       p.pad?.({ t: 'padno', msg: 'Another phone has taken over.' }); p.pad = toPhone; phoneOf = p; p.send({ t: 'padon' }); return send({ t: 'padok', name: row.name });
     }
     if (!me && m.t === 'control') {
-      if (!(hostKey ? sameKey(m.key) : isHostPc(req))) { send({ t: 'denied', msg: hostKey ? 'To host, open the host link shown by the start window on the computer running the game.' : 'Only the computer running the game can host. Open http://localhost there.' }); return ws.close(); }
+      if (!(hostKey ? sameKey(m.key) : isHostPc(req))) { send({ t: 'denied', msg: hostKey ? 'This page does not have the host key. Copy the whole host link from the start window, including the part after #host=, and open it here.' : 'Only the computer running the game can host. Open http://localhost there.' }); return ws.close(); }
       host = { room: String(m.room ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'city', send }; game.op.hosts.add(host);
       return send({ t: 'hosting', room: host.room, now: Date.now(), links: addresses(), info: game.op.info(host) });
     }
