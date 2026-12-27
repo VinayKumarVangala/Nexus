@@ -16,7 +16,7 @@ import { openJob } from './jobs.ts';
 import { openMap } from './map.ts';
 import { nearestRoad, route } from './roads.ts';
 import type { Surface } from './audio.ts';
-import { FINALE, FRAGMENTS, PADS, PAD_HOLD, STORM, TASKS, doneTasks, riddlesOpen, task, MAIN_NEED, SIDE_NEED } from '../../shared/operation.ts';
+import { FINALE, FRAGMENTS, PADS, PAD_HOLD, STORM, TASKS, doneTasks, riddlesOpen, task } from '../../shared/operation.ts';
 import type { TermId } from '../../shared/operation.ts';
 import { CELLS } from '../../shared/operation.ts';
 import { Ops } from './ops.ts';
@@ -126,7 +126,7 @@ function operation(): Target | null {
   if (op.finale.phase === 'vote' && op.finale.tuned && dist(me, FINALE) < FINALE.r) return { label: 'Make your choice', go: () => openVote(ui) };
   for (const t of TASKS) if (!t.team && (op.steps[t.id] ?? 0) < t.steps.length && op.finale.phase !== 'done' && dist(me, t) < 2.6) return { label: n < t.after ? `${t.title}: still asleep` : `Use the terminal: ${t.title}`, go: () => term.open(t.id as TermId, stage.camera) };
   if (n >= task('cells').after && !op.steps.cells) { if (op.cells.includes(net.id)) { if (dist(me, task('cells')) < 4) return { label: 'Connect the power cell', go: act('op:drop', {}, 'win') }; } else if (CELLS.some((c, i) => op.cells[i] === 'here' && dist(me, c) < 2.4)) return { label: 'Lift the power cell', go: act('op:lift', {}, 'lever') }; }
-  const i = FRAGMENTS.findIndex((f, k) => k < riddlesOpen(n) && !op.mine.includes(k) && dist(me, f) < 2.4); return i >= 0 ? { label: 'Take the fragment', go: act('op:search') } : null;
+  const i = FRAGMENTS.findIndex((f, k) => k < riddlesOpen(n, op.need.main) && !op.mine.includes(k) && dist(me, f) < 2.4); return i >= 0 ? { label: 'Take the fragment', go: act('op:search') } : null;
 }
 let vaultOpen = false;
 
@@ -234,7 +234,7 @@ function hud(hour: number, rain: number, goal: { x: number; z: number } | null) 
   ui.text('place', [h('b', {}, name), h('span', {}, `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${under() ? '' : rain > 0.5 ? ', heavy rain' : rain > 0.1 ? ', rain' : ''}${peers.size ? `, ${peers.size + 1} players` : ''}`), way && g ? h('em', {}, `${g.name}, ${Math.round(path.slice(1).reduce((n, q, i) => n + dist(q, path[i]), 0))} m`) : null]);
   const t = ui.busy || photo ? null : target(), near = !driving && !riding && [...peers.values()].some(o => o.peer.pose.k && dist(o, me) < 5 && Math.abs(o.v) < 5), car = !driving && !riding && ride && dist(me, ride) < 4.2; ui.text('prompt', t?.label ? [h('kbd', {}, 'E'), t.label] : !ui.busy && !photo && car ? [h('kbd', {}, 'F'), `Get in the ${VEHICLES[ride!.kind].name}`] : !ui.busy && !photo && near ? [h('kbd', {}, 'F'), 'Ride along'] : null);
   ui.text('speed', driving ? [h('b', {}, String(Math.round(Math.abs(me.v) * 3.6))), 'km/h'] : null); const job = p.job; ui.text('task', trial ? [`Gate ${trial.gate + 1} of ${TRIAL_GATES.length}`, h('b', {}, time(performance.now() - trial.start))] : job ? [`Parcel for ${DROPS[job.drop].name}, ${Math.round(dist(me, DROPS[job.drop]))} m`, h('b', {}, job.endsAt > net.now() ? time(job.endsAt - net.now()) : 'late')] : mission());
-  const op = net.op; ui.text('op', op.ending ? [`Operation ${op.no} is over`] : [h('span', {}, `Main ${doneTasks(op)} of ${MAIN_NEED}`), h('span', {}, `Side ${op.side.length} of ${SIDE_NEED}`), op.finale.phase !== 'locked' ? h('b', {}, finaleText(op)) : null]);
+  const op = net.op; ui.text('op', op.ending ? [`Operation ${op.no} is over`] : [h('span', {}, `Main ${doneTasks(op)} of ${op.need.main}`), h('span', {}, `Side ${op.side.length} of ${op.need.side}`), op.finale.phase !== 'locked' ? h('b', {}, finaleText(op)) : null]);
   if (photo) { const id = framed(); ui.finder(true, `${id ? LANDMARKS[id].name : 'Nothing of note in frame'}. Click to take the picture, C to put it away.`); }
   const dots: { x: number; z: number; c: string; r?: number; edge?: boolean }[] = under() ? [] : [...Object.values(LANDMARKS).map(l => ({ x: l.x, z: l.z, c: '#f4a62a', r: 8 })), ...TASKS.filter(q => doneTasks(net.op) >= q.after && (net.op.steps[q.id] ?? 0) < q.steps.length).map(q => ({ x: q.x, z: q.z, c: '#ffe14a', r: 8 })), ...(net.op.finale.phase !== 'locked' && net.op.finale.phase !== 'done' ? [{ x: FINALE.x, z: FINALE.z, c: '#ffffff', r: 11, edge: true }] : []), ...NPCS.map(n => ({ x: n.x, z: n.z, c: QUEST_KINDS.some(k => QUESTS[k].npc === n.id) ? '#2fd0bc' : ['salma', 'rafiq', 'clerk'].includes(n.id) ? '#ff7a5a' : '#d9a0ff', r: 6 })), { ...POIS.trial, c: '#ff7a5a', r: 7 }]; for (const o of peers.values()) dots.push({ x: o.x, z: o.z, c: '#7dff9a', r: 7, edge: true }); if (way) dots.push({ x: way.x, z: way.z, c: '#ffe14a', r: 9, edge: true }); if (ride && !driving) dots.push({ x: ride.x, z: ride.z, c: '#59b7ff', r: 6, edge: true }); if (goal) dots.push({ ...goal, c: trial ? '#ff9a2a' : '#2fe0c8', r: 10, edge: true }); ui.minimap(me.x, me.z, cam.yaw, me.r, dots, path);
 }

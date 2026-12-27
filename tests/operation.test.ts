@@ -5,9 +5,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { CELLS, FINALE, FRAGMENTS, MAIN_NEED, PADS, SIDE_NEED, STORM, TASKS, task } from '../shared/operation.ts';
+import { CELLS, CREWS, FINALE, FRAGMENTS, MAIN_NEED, PADS, RULES, SIDE_NEED, STORM, TASKS, crewScores, needs, task } from '../shared/operation.ts';
 import type { TermId, TermView } from '../shared/operation.ts';
-import { checkPuzzle, makePuzzle } from '../server/terminals.ts';
+import { checkPuzzle, hintFor, makePuzzle } from '../server/terminals.ts';
 import { Game } from '../server/game.ts';
 import { Store } from '../server/store.ts';
 import { answer } from './solve.ts';
@@ -81,4 +81,19 @@ test('a player who drops out keeps their place, but only for a while and only fo
   const w = world(['A', 'B']), [a, b] = w.ps; for (const id of TERMS.slice(0, 3)) w.terminal(b, id); const send = (m: object) => { a.sent.push(m); }, p = w.game.join(a.row, 'x', send, 'window-1'); w.put(p, CELLS[0]); w.ms(11_000); assert.ok(w.game.act(p, 'op:lift').ok);
   w.game.drop(p, send); assert.equal(w.game.players.get(a.row.id), p); w.ms(20_000); w.game.op.tick(); assert.equal(w.S().cells[0], a.row.id, 'still carrying'); const again = w.game.join(a.row, 'x', () => {}, 'window-1'); assert.equal(again, p); assert.equal(p.away, 0); w.game.drop(p, send); assert.equal(p.away, 0, 'the old connection closing late changes nothing');
   w.game.drop(p, p.send); w.ms(46_000); w.game.op.tick(); assert.equal(w.game.players.has(a.row.id), false); assert.equal(w.S().cells[0], 'here'); const other = w.game.join(a.row, 'x', () => {}, 'window-2'); assert.notEqual(other, p); assert.equal(other.carry, -1);
+});
+test('hints are always true, for every puzzle and level', () => {
+  const r = rng(99); for (const id of TERMS) for (let level = 0; level < 3; level++) for (let i = 0; i < 12; i++) {
+    const p = makePuzzle(id, level, r), v = p.view, a = id === 'wave' ? null : answer(v, level), [one, two] = [hintFor(p, level, 0), hintFor(p, level, 1)]; for (const t of [one, two]) assert.ok(t.length > 20 && !/undefined|null|NaN/.test(t), `${id} ${level}: ${t}`); assert.notEqual(one, two);
+    if (v.kind === 'valves') assert.match(two, new RegExp(` ${a.turns[0]} times`)); if (v.kind === 'bits') assert.match(two, new RegExp(`says ${v.letters ? a.text[0] : a.text.split(' ')[0]}\\.`)); if (v.kind === 'console' && level === 0) assert.match(two, new RegExp(`"${a.text.split(' ')[1][0]}"`)); if (v.kind === 'console' && level === 1) { const [, u, n] = a.text.split(' '); assert.ok(two.includes(`Only ${u}`) && two.includes(`with ${n[0]}.`)); } if (v.kind === 'console' && level === 2) assert.ok(two.includes(`"${a.text.split(' ')[1].slice(0, 3)}"`));
+    if (v.kind === 'signals') { const m = two.match(/with (.+) at minute (\d+)/)!, k = v.trains.findIndex(t => t.name === m[1]); let ok = false; const s: number[] = []; const go = (j: number): boolean => { if (j === v.trains.length) return true; for (let o = 0; o < v.trains[j].every; o++) { if (j === k && o !== Number(m[2])) continue; s[j] = o; if (!checkPuzzle({ view: { ...v, trains: v.trains.slice(0, j + 1) }, secret: null }, { start: s.slice(0, j + 1) }) && go(j + 1)) return true; } return false; }; ok = go(0); assert.ok(ok, two); }
+  }
+});
+test('match rules change the goal, the puzzles, the price of hints and the danger', () => {
+  assert.deepEqual(needs(RULES), { main: MAIN_NEED, side: SIDE_NEED }); assert.deepEqual(needs({ ...RULES, length: 'short' }), { main: 5, side: 8 }); assert.deepEqual(needs({ ...RULES, length: 'long' }), { main: 9, side: 20 });
+  const w = world(['A', 'B', 'C']), [a, b] = w.ps, cmd = (c: object) => w.game.op.command({ room: 'x', send: () => {} }, c), solve = (id: TermId, hints: number) => { w.put(a, task(id)); w.ms(11_000); const o = w.game.act(a, 'op:open', { id }); for (let i = 0; i < hints; i++) assert.ok(w.game.act(a, 'op:hint', { id }).ok); const before = w.game.op.view('x').shares.find(s => s.id === a.row.id)?.main ?? 0; assert.ok(w.game.act(a, 'op:answer', { id, step: o.step, ...answer(o.view as TermView, o.level as number) }).ok); return { o, got: w.game.op.view('x').shares.find(s => s.id === a.row.id)!.main - before }; };
+  assert.equal(solve('console', 0).got, 60); assert.equal(solve('load', 2).got, 30); w.put(a, task('load')); w.ms(11_000); w.game.act(a, 'op:open', { id: 'load' }); w.game.act(a, 'op:hint', { id: 'load' }); w.game.act(a, 'op:hint', { id: 'load' }); assert.equal(w.game.act(a, 'op:hint', { id: 'load' }).ok, false, 'two hints at most'); assert.equal((w.game.act(a, 'op:open', { id: 'load' }).hints as string[]).length, 2);
+  assert.ok(cmd({ do: 'restart', rules: { length: 'short', difficulty: 'easy', crews: true } }).ok); const v = w.game.op.view('x'); assert.deepEqual(v.need, { main: 5, side: 8 }); assert.deepEqual(v.shares.map(s => s.crew).sort(), [0, 0, 1]); const e = solve('console', 2); assert.equal(e.o.level, 0); assert.equal(e.got, 60, 'free hints'); assert.equal(solve('console', 0).o.level, 0); const was = w.game.op.view('x').shares.find(s => s.id === b.row.id)!.crew; cmd({ do: 'crew', id: b.row.id }); assert.notEqual(w.game.op.view('x').shares.find(s => s.id === b.row.id)!.crew, was);
+  w.sides(w.ps); for (const id of TERMS.slice(0, 5)) for (let st = w.S().steps[id] ?? 0; st < 3; st++) solve(id, 0); assert.equal(w.S().phase, 'gather'); w.finale(['open', 'open', 'open']); assert.ok(w.S().awards.some(q => q.title === 'Winning crew')); assert.deepEqual(crewScores([{ crew: 0, total: 10 }, { crew: 0, total: 20 }, { crew: 1, total: 18 }]), [15, 18]); assert.equal(CREWS.length, 2);
+  cmd({ do: 'restart', rules: { length: 'x', difficulty: 'hard' } }); assert.deepEqual(w.S().rules, { length: 'normal', difficulty: 'hard', crews: false }); const hard = solve('console', 1); assert.equal(hard.o.level, 1); assert.equal(hard.got, 36); cmd({ do: 'zone', x: 100, z: 0, r: 20, power: 10 }); w.put(b, { x: 100, z: 5 }); b.signal = 100; w.sec(1); assert.equal(b.signal, 86); assert.deepEqual(new Game(w.store).op.rules.difficulty, 'hard');
 });

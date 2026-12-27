@@ -41,10 +41,30 @@ export function makePuzzle(id: TermId, step: number, r: Rnd): Puzzle {
       const bad = pick(r, rows); bad.receipt += pick(r, [-20, -10, -2, 1, 9, 10, 30]); return { secret: bad.meter, view: v('Every receipt is exactly three times the units used. One was changed. Which meter?') };
     }
     case 'wave': {
-      const w: Tone = { f: int(r, 2, 6), a: int(r, 2, 5), p: step ? int(r, 1, 7) : 0, f2: 1, a2: 0 }; if (step === 2) { w.p = 0; w.f = int(r, 1, 3); w.f2 = int(r, 5, 8); w.a2 = int(r, 1, 3); } return { secret: null, view: { kind: id, target: wave(w).map(v => Math.round(v * 1000) / 1000), knobs: step === 0 ? ['f', 'a'] : step === 1 ? ['f', 'a', 'p'] : ['f', 'a', 'f2', 'a2'] } };
+      const w: Tone = { f: int(r, 2, 6), a: int(r, 2, 5), p: step ? int(r, 1, 7) : 0, f2: 1, a2: 0 }; if (step === 2) { w.p = 0; w.f = int(r, 1, 3); w.f2 = int(r, 5, 8); w.a2 = int(r, 1, 3); } return { secret: w, view: { kind: id, target: wave(w).map(v => Math.round(v * 1000) / 1000), knobs: step === 0 ? ['f', 'a'] : step === 1 ? ['f', 'a', 'p'] : ['f', 'a', 'f2', 'a2'] } };
     }
   }
 }
+/** Two hints per puzzle: how to think about it, then one piece of the answer. */
+export function hintFor(p: Puzzle, level: number, n: number): string {
+  const v = p.view, s = p.secret;
+  switch (v.kind) {
+    case 'console': return [
+      ['Read events.log. Every waiting unit names the unit it is waiting for.', `Follow the names from one unit to the next. The one you want begins with "${String(s).split(' ')[1]?.[0]}".`],
+      ['Compare the refused lines in calls.log with the numbers in listen.conf.', `Only ${String(s).split(' ')[1]} turns callers away. The number they use begins with ${String(s).split(' ')[2]?.[0]}.`],
+      ['Follow one badge at a time: in, out, in, out. Look for two "in" with no "out" between them.', `The copied badge begins with "${String(s).split(' ')[1]?.slice(0, 3)}".`]][level][n];
+    case 'load': { if (!n) return 'Do not simply place the biggest first. Look for groups that fill a line exactly, or almost.'; const on = share(v)!, i = on.findIndex((l, k) => on.indexOf(l) !== k); return `It works with ${v.items[on.indexOf(on[i])].name} and ${v.items[i].name} on the same line.`; }
+    case 'signals': { if (!n) return 'Set the train that stays longest first, then fit the others into the gaps it leaves.'; const at = starts(v)!, i = v.trains.reduce((b, t, k) => (t.stay * 24 / t.every > v.trains[b].stay * 24 / v.trains[b].every ? k : b), 0); return `It works with ${v.trains[i].name} at minute ${at[i]}.`; }
+    case 'bits': return n ? `The first row says ${v.letters ? s[0] : s.split(' ')[0]}.` : ['The last lamp in a row counts one. Each lamp to its left counts twice as much as its neighbour.', 'Read each row as a number, then count that many letters into the alphabet.', 'Where the mask is lit, turn the lamp above it around. Then read the rows as before.'][level];
+    case 'valves': return n ? `Turn the first valve ${turns(v)![0]} times.` : 'Write one line for each tank: how much each valve adds, times its turns. Start with the tank that has the smallest numbers.';
+    case 'ledger': return n ? [`The meter number ends with ${String(s).at(-1)}.`, `The total ends with ${String(s).at(-1)}, and it is ${String(s).length} digits long.`, `The changed receipt is in ${v.rows.find(r => r.meter === s)?.ward}.`][level] : ['Choose the ward first, then sort by units. Skip the rows from 1987.', 'Choose the ward, then add up only the rows that were never paid.', 'Check only the last digit of each receipt first. It is much quicker than checking the whole number.'][level];
+    case 'wave': return n && s ? `The speed dial belongs at ${s.f}.` : 'Count the hills first and match those. Then the height. Leave the other dials until both fit.';
+  }
+}
+/** Small searches that find one working answer, so that a hint is always true. */
+function share(v: V<'load'>): number[] | null { const on: number[] = [], sum = Array(v.lines).fill(0), go = (i: number): boolean => { if (i === v.items.length) return true; for (let l = 0; l < v.lines; l++) if (sum[l] + v.items[i].kw <= v.cap) { sum[l] += v.items[i].kw; on[i] = l; if (go(i + 1)) return true; sum[l] -= v.items[i].kw; } return false; }; return go(0) ? on : null; }
+function starts(v: V<'signals'>): number[] | null { const s: number[] = [], go = (i: number): boolean => { if (i === v.trains.length) return true; for (let o = 0; o < v.trains[i].every; o++) { s[i] = o; if (platform({ ...v, trains: v.trains.slice(0, i + 1) }, s).every(m => m.length < 2) && go(i + 1)) return true; } return false; }; return go(0) ? s : null; }
+function turns(v: V<'valves'>): number[] | null { const n = v.want.length; for (let c = 0; c < 10 ** n; c++) { const x = Array.from({ length: n }, (_, i) => Math.floor(c / 10 ** i) % 10); if (v.gain.every((r, i) => r.reduce((t, k, j) => t + k * x[j], 0) === v.want[i])) return x; } return null; }
 const ints = (l: unknown, n: number, lo: number, hi: number): number[] | null => (Array.isArray(l) && l.length === n && l.every(v => Number.isInteger(v) && v >= lo && v <= hi) ? l : null);
 /** Null when right, otherwise what the screen says. */
 export function checkPuzzle(p: Puzzle, a: any): string | null {
