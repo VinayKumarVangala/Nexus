@@ -53,7 +53,7 @@ echo   [2/4] Docker is running.
 rem ---- 3. Port and address ----
 if not defined NEXUS_PORT set "NEXUS_PORT=4173"
 set "running="
-for /f "tokens=2 delims=:" %%p in ('docker compose port game 4173 2^>nul') do set "running=%%p"
+for /f "tokens=2 delims=:" %%p in ('docker compose port game 4173 ^<nul 2^>nul') do set "running=%%p"
 if defined running if "%running%"=="%NEXUS_PORT%" goto :address
 powershell -NoProfile -Command "if (Get-NetTCPConnection -State Listen -LocalPort $env:NEXUS_PORT -ErrorAction SilentlyContinue) { exit 1 }"
 if errorlevel 1 (
@@ -69,13 +69,13 @@ if defined ip set "NEXUS_LINKS=http://%ip%:%NEXUS_PORT%"
 
 rem ---- 4. Game ----
 echo   [3/4] Preparing the game. The first time downloads what it needs...
-docker compose build --quiet
+docker compose build --quiet <nul
 if errorlevel 1 (
   echo   The game could not be built. Check your internet connection and the message above.
   goto :fail
 )
 echo   [4/4] Opening the city gates...
-docker compose up -d --wait --wait-timeout 90 >nul 2>nul
+docker compose up -d --wait --wait-timeout 90 <nul >nul 2>nul
 if errorlevel 1 (
   echo   The game did not start. This is what it said:
   docker compose up -d
@@ -83,7 +83,7 @@ if errorlevel 1 (
   goto :fail
 )
 set "key="
-for /f "delims=" %%k in ('docker compose exec -T game cat /data/host-key.txt') do set "key=%%k"
+for /f "delims=" %%k in ('docker compose exec -T game cat /data/host-key.txt ^<nul') do set "key=%%k"
 
 echo.
 echo   ================================================
@@ -105,7 +105,7 @@ echo.
 echo   HOST this match. Keep this link to yourself:
 echo        http://localhost:%NEXUS_PORT%/#host=%key%
 echo.
-echo   Friends cannot connect? See "If friends cannot connect" in README.md.
+echo   Friends cannot connect? See docs\HOSTING.md.
 echo.
 if defined NEXUS_QUIET exit /b 0
 start "" "http://localhost:%NEXUS_PORT%/#host=%key%"
