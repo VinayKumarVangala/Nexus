@@ -7,6 +7,7 @@ import type { EndingId, HostInfo, OpView, TaskId, TermId, Vote, Zone } from '../
 import { openGround } from '../client/src/layout.ts';
 import { checkPuzzle, makePuzzle } from './terminals.ts';
 import type { Puzzle } from './terminals.ts';
+import { HOLD_MS } from './game.ts';
 import type { Game, Player } from './game.ts';
 
 type Tally = { name: string; coat: string; main: number; side: number; found: number; team: number; frags: number[] };
@@ -30,7 +31,8 @@ export class Operation {
   }
   saveAll() { for (const name of this.rooms.keys()) this.save(name); }
   private save(name: string) { this.game.store.saveRoom(name, this.room(name)); this.dirty.add(name); }
-  private active(name: string) { const now = this.game.now(); return this.game.inRoom(name).filter(p => now - p.seenAt < IDLE); }
+  private active(name: string) { const now = this.game.now(); return this.game.inRoom(name).filter(p => !p.away && now - p.seenAt < IDLE); }
+  changed(name: string) { this.dirty.add(name); }
   zones(name: string): Zone[] { const r = this.room(name), s = r.season; return [...r.zones, ...(this.open(s, 'storm') && !s.steps.storm ? [{ id: 0, x: STORM.x, z: STORM.z, r: STORM.r, power: STORM.power, storm: true }] : [])]; }
   private open(s: Season, id: TaskId) { return doneTasks(s) >= task(id).after && s.phase !== 'done'; }
 
@@ -102,10 +104,12 @@ export class Operation {
 
   // ---- Once a second ----
   tick() {
-    const now = this.game.now(), names = new Set([...this.game.players.values()].map(p => p.room));
+    const now = this.game.now(); for (const p of [...this.game.players.values()]) if (p.away && now - p.away > HOLD_MS) this.game.leave(p);
+    const names = new Set([...this.game.players.values()].map(p => p.room));
     for (const name of names) {
       const r = this.room(name), s = r.season, all = this.game.inRoom(name), act = this.active(name), zones = this.zones(name);
       for (const p of all) {
+        if (p.away) continue;
         const z = zones.filter(q => dist(q, p.pose) < q.r).sort((a, b) => b.power - a.power)[0], was = p.signal, inZ = !!z; p.signal = Math.max(0, Math.min(100, p.signal + (z ? -z.power : 9)));
         if (inZ !== p.danger) { p.danger = inZ; this.log(name, `${p.row.name} ${inZ ? 'entered' : 'left'} a danger zone`, inZ); }
         if (p.signal === 0) { this.returnCell(p); p.job = null; p.trial = null; p.signal = 45; this.game.place(p, this.safe(p.pose, zones)); p.send({ t: 'toast', msg: 'Your signal was lost. You wake up somewhere safe.' }); this.log(name, `${p.row.name} lost signal in a danger zone`, true); this.game.sync(p); }
@@ -139,7 +143,7 @@ export class Operation {
   // ---- The host ----
   info(h: Host): HostInfo {
     const now = this.game.now(), names = new Map<string, number>([[h.room, 0]]); for (const p of this.game.players.values()) names.set(p.room, (names.get(p.room) ?? 0) + 1); const op = this.view(h.room);
-    return { room: h.room, rooms: [...names].map(([name, n]) => ({ name, n })), op, rows: this.game.inRoom(h.room).map(p => ({ id: p.row.id, name: p.row.name, coat: p.row.coat, place: placeName(p.pose.x, p.pose.z), signal: p.signal, idle: Math.floor((now - p.seenAt) / 1000), total: op.shares.find(s => s.id === p.row.id)?.total ?? 0, muted: p.muted, carry: p.carry >= 0, danger: p.danger, doing: p.doing || (p.carry >= 0 ? 'Carrying a power cell' : p.trial ? 'Racing' : p.job ? 'Delivering a parcel' : p.pose.k ? 'Driving' : p.pose.on ? 'Riding along' : p.pose.v > 0.3 ? 'Walking' : 'Standing') })) };
+    return { room: h.room, rooms: [...names].map(([name, n]) => ({ name, n })), op, rows: this.game.inRoom(h.room).map(p => ({ id: p.row.id, name: p.row.name, coat: p.row.coat, place: placeName(p.pose.x, p.pose.z), signal: p.signal, idle: Math.floor((now - p.seenAt) / 1000), total: op.shares.find(s => s.id === p.row.id)?.total ?? 0, muted: p.muted, carry: p.carry >= 0, danger: p.danger, doing: p.away ? 'Reconnecting' : p.doing || (p.carry >= 0 ? 'Carrying a power cell' : p.trial ? 'Racing' : p.job ? 'Delivering a parcel' : p.pose.k ? 'Driving' : p.pose.on ? 'Riding along' : p.pose.v > 0.3 ? 'Walking' : 'Standing') })) };
   }
   command(h: Host, a: any): Reply {
     const r = this.room(h.room), p = this.game.players.get(String(a?.id)), mine = p?.room === h.room ? p : null;

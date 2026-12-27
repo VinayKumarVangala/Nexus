@@ -26,7 +26,10 @@ export class UI {
     this.$.keys.append(...[['O', 'operation'], ['M', 'map'], ['B', 'emoji'], ['Tab', 'case board'], ['V', 'call vehicle'], ['C', 'camera'], ['L', 'rankings'], ['Enter', 'chat'], ['Esc', 'menu']].flatMap(([k, t]) => [`${t} `, h('b', {}, k), h('br')]));
     this.chatInput = h('input', { type: 'text', maxlength: 140, 'aria-label': 'Message', hidden: true }); this.$.chat.append(h('div'), this.chatInput);
   }
-  get busy() { return !!this.screen || !this.chatInput.hidden; }
+  private away: HTMLElement | null = null;
+  get offline() { return !!this.away; }
+  set offline(on: boolean) { this.away?.remove(); this.away = null; if (on) this.root.append((this.away = h('div', { id: 'away', role: 'alert' }, 'Connection lost. Finding the city again…'))); }
+  get busy() { return this.offline || !!this.screen || !this.chatInput.hidden; }
   show(on: boolean) { for (const id of ['place', 'stats', 'map', 'chat', 'keys', 'op']) this.$[id].hidden = !on; if (!on) this.$.signal.hidden = true; }
   screenClass(c: string) { this.screen?.classList.add(c); }
   /** Redraws an open panel that shows live numbers. */
@@ -130,5 +133,5 @@ export class UI {
   }
   finder(on: boolean, label = '') { let f = document.getElementById('finder'); if (!on) return f?.remove(); if (!f) { f = h('div', { id: 'finder' }, h('p')); this.root.append(f); } f.firstChild!.textContent = label; }
   photo(url: string, title: string) { const f = h('div', { id: 'flash', class: 'go' }); this.root.append(f); setTimeout(() => f.remove(), 500); this.open(h('div', { class: 'panel narrow' }, h('img', { class: 'shot', src: url, alt: title }), h('div', { class: 'row' }, h('a', { class: 'btn', href: url, download: 'hyderabad.jpg', style: 'text-decoration:none' }, 'Save picture'), this.closer('Keep walking')))); }
-  lost(msg: string) { this.root.append(h('div', { id: 'off', role: 'alert' }, h('div', {}, h('p', {}, msg), h('button', { class: 'btn', onclick: () => location.reload() }, 'Reconnect')))); }
+  lost(msg: string) { this.offline = false; this.root.append(h('div', { id: 'off', role: 'alert' }, h('div', {}, h('p', {}, msg), h('button', { class: 'btn', onclick: () => location.reload() }, 'Reconnect')))); }
 }
