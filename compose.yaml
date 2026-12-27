@@ -3,7 +3,7 @@ name: nexus
 services:
   game:
     build: .
-    image: nexus-game
+    image: nexus-game:0.3.0
     init: true
     ports:
       - "${NEXUS_PORT:-4173}:4173"

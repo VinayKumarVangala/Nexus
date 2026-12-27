@@ -1,6 +1,6 @@
 {
   "name": "nexus",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,9 @@
     "start": "vite build && node server/index.ts",
     "host": "vite build && node server/index.ts --lan",
     "test": "node --test tests/*.test.ts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "icons": "node tools/icons.ts",
+    "pack": "node tools/pack.ts"
   },
   "dependencies": {
     "ws": "^8.23.4"

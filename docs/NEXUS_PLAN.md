@@ -1,6 +1,6 @@
 # NEXUS: Beyond the Unknown – Master Plan
 
-Version 0.5, 27 December 2026. Names of people, places and organisations are working names.
+Version 0.6, 27 December 2026. Names of people, places and organisations are working names.
 
 ## 0. Current direction: a browser game first
 
@@ -63,6 +63,16 @@ Endings: Nine Chairs, One Table (vote to open, all nine fragments, work shared f
 In Docker the host is trusted because they hold a private key. Without Docker, it is because they connect from the computer running the server. A public server would need real accounts and encryption first.
 
 **Ideas for later, most useful first:** phone and gamepad controls · reconnect after a dropped connection · hints that cost contribution when a group is stuck · match settings for the host (length, difficulty, teams) · a match summary to save and share · proximity voice chat (needs HTTPS) · a ready-made image so nobody has to build · a Neon District with Case 008.
+
+### Controllers, saves and releases (added in v0.6)
+
+- **Player code.** Five characters, unique per player. It pairs a phone and restores progress in another browser.
+- **Phone controller.** The phone sends touches to the server, which passes them straight to that player's computer. The computer still decides what happens, so the phone needs no game data. If the phone goes quiet for two seconds, everything held is let go.
+- **One input layer.** Phone and gamepad both turn into movement, looking and the keyboard's own keys. New screens work on them without extra code.
+- **Matches.** On a network the city stays closed until the host starts. A stop closes it, a crash does not.
+- **Save file.** Every database table, compressed, with a checksum. Loading replaces everything in one step, and money must match its history or the file is refused.
+- **Rules** are fixed when an operation starts, so changing the settings never disturbs a running one.
+- **Releases** carry the game as a ready-made Docker image. The program is not code-signed, which needs a paid certificate.
 
 ## 1. What we are building
 

@@ -9,3 +9,7 @@ docs
 tests
 *.bat
 *.md
+release
+saves
+assets
+tools
