@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Game, ROOM_SIZE } from '../server/game.ts';
 import { Store } from '../server/store.ts';
 import { DROPS, POIS, TICKETS, TRIAL_GATES, LEVERS } from '../shared/world.ts';
-import { CATEGORIES, repeatPay, shiftWord, totalScore, GARAGE_PRICE } from '../shared/rules.ts';
+import { CATEGORIES, repeatPay, shiftWord, totalScore, GARAGE_PRICE, STYLES, nextStyle } from '../shared/rules.ts';
 
 function setup() {
   let t = 1_800_000_000_000;
@@ -52,7 +52,7 @@ test('teleports are refused, normal driving is not', () => {
   const { game, add, tick } = setup(), p = add('Zoya'), pose = { ...p.pose };
   tick(66); assert.equal(game.move(p, { ...pose, x: 160, z: 160 }), false);
   assert.equal(game.move(p, { ...pose, x: NaN }), false);
-  assert.equal(game.move(p, { ...pose, k: 'bike' }), false, 'does not own a bike');
+  assert.equal(game.move(p, { ...pose, k: 'auto' }), false, 'does not own an auto');
   for (let i = 1; i <= 60; i++) { tick(66); assert.ok(game.move(p, { ...pose, x: pose.x + i * 2.4, k: 'car' })); }
 });
 test('garage sales pay the owner, and money always adds up', () => {
@@ -60,11 +60,11 @@ test('garage sales pay the owner, and money always adds up', () => {
   store.pay(a.row, GARAGE_PRICE, 'test'); store.pay(b.row, 5000, 'test');
   put(a, POIS.office); assert.ok(game.act(a, 'garage', { do: 'purchase' }).ok);
   put(b, POIS.office); assert.equal(game.act(b, 'garage', { do: 'purchase' }).ok, false);
-  put(b, POIS.rafiq); assert.ok(game.act(b, 'buy', { what: 'vehicle', kind: 'bike' }).ok);
-  assert.equal(game.act(b, 'buy', { what: 'vehicle', kind: 'bike' }).ok, false);
-  const before = a.row.tokens; assert.ok(game.act(a, 'garage', { do: 'collect' }).ok); assert.equal(a.row.tokens - before, 360);
+  put(b, POIS.rafiq); assert.ok(game.act(b, 'buy', { what: 'vehicle', kind: 'auto' }).ok);
+  assert.equal(game.act(b, 'buy', { what: 'vehicle', kind: 'auto' }).ok, false); assert.equal(game.act(b, 'buy', { what: 'vehicle', kind: 'bike' }).ok, false, 'everyone has a bike already');
+  const before = a.row.tokens; assert.ok(game.act(a, 'garage', { do: 'collect' }).ok); assert.equal(a.row.tokens - before, 180);
   for (let i = 0; i < 3; i++) game.act(b, 'buy', { what: 'engine', kind: 'bike' });
-  assert.equal(b.row.tokens, 5250 - 1800 - 2500); assert.equal(game.act(b, 'buy', { what: 'vehicle', kind: 'auto' }).ok, true);
+  assert.equal(b.row.tokens, 5250 - 900 - 2500); assert.ok(game.act(b, 'buy', { what: 'grip', kind: 'bike' }).ok); assert.ok(game.act(b, 'buy', { what: 'grip', kind: 'bike' }).ok);
   assert.equal(game.act(b, 'buy', { what: 'grip', kind: 'bike' }).ok, false, 'cannot overspend');
   assert.ok(store.ledgerBalanced(a.row.id) && store.ledgerBalanced(b.row.id));
   assert.equal(a.row.raw.business, 5 + 3, 'one customer counts three times a day at most');
@@ -90,4 +90,18 @@ test('rooms hold sixteen players, then overflow', () => {
 test('scoring: weights add to one, grinding one thing is limited', () => {
   assert.ok(Math.abs(Object.values(CATEGORIES).reduce((s, c) => s + c.weight, 0) - 1) < 1e-9);
   assert.ok(totalScore({ missions: 1e9 }) <= 20_000); assert.equal(repeatPay(0), 1); assert.equal(repeatPay(9), 0.1);
+});
+
+test('a call brings a random style, never the same one twice running', () => {
+  for (const k of ['car', 'bike'] as const) { assert.equal(STYLES[k].length, 3); let last: number | undefined; const seen = new Set<number>(); for (let i = 0; i < 200; i++) { const s = nextStyle(k, last); assert.ok(STYLES[k][s]); assert.notEqual(s, last); seen.add(s); last = s; } assert.equal(seen.size, 3); }
+  assert.equal(nextStyle('auto', 0), 0);
+});
+test('other players see the style, bad styles are ignored, and a two-seater takes one passenger', () => {
+  const { game, add, tick } = setup(), d = add('Driver'), a = add('One'), b = add('Two'), at = { ...d.pose }; tick(100);
+  assert.ok(game.move(d, { ...at, k: 'car', s: 2 })); assert.equal(d.pose.s, 2); assert.ok(game.move(a, { ...at, on: d.row.id })); assert.ok(game.move(b, { ...at, on: d.row.id })); assert.equal(a.pose.on, d.row.id); assert.equal(b.pose.on, '', 'no third seat');
+  for (const s of [3, -1, 0.5, 'length', null, undefined]) { assert.ok(game.move(d, { ...at, k: 'bike', s })); assert.equal(d.pose.s, 0); }
+});
+test('progress saved before everyone had a bike gains one, once', () => {
+  const { store, add } = setup(), p = add('Old'); p.row.vehicles = [{ kind: 'car', paint: 'chilli', engine: 2, grip: 0 }]; store.save(p.row);
+  const r = store.byCode(p.row.code)!; assert.deepEqual(r.vehicles.map(v => v.kind), ['car', 'bike']); assert.equal(r.vehicles[0].engine, 2); store.save(r); assert.equal(store.byCode(p.row.code)!.vehicles.length, 2);
 });

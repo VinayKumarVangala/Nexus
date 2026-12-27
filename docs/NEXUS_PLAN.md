@@ -15,7 +15,7 @@ Decided 27 December 2026: build with what we already have, without a heavy game 
 | Setting | A compact Hyderabad with real landmarks and invented people. This replaces the fictional city of Meghapur below |
 | Cost and installs | Nothing to buy. Everything lives in this folder on D: |
 
-**Playable now:** the Metro District, HITEC City and the Old City, Case 007 from start to finish, three vehicles, parcel deliveries, the ring road race, 12 hidden tickets, 12 landmark photographs, the garage (paint, tuning, ownership), riding with friends, chat, emoji, rankings, day and night, and rain. There are 16 people to talk to, with captions, a full map with routes, and 8 side jobs of 3 levels each.
+**Playable now:** the Metro District, HITEC City and the Old City, Case 007 from start to finish, a car and a bike in three random varieties each plus an auto, parcel deliveries, the ring road race, 12 hidden tickets, 12 landmark photographs, the garage (paint, tuning, ownership), riding with friends, chat, emoji, rankings, day and night, and rain. There are 16 people to talk to, with captions, a full map with routes, and 8 side jobs of 3 levels each.
 
 **Side jobs and the idea beneath each one.** For the makers only. The game itself never names these.
 
@@ -68,6 +68,7 @@ In Docker the host is trusted because they hold a private key. Without Docker, i
 
 - **Player code.** Five characters, unique per player. It pairs a phone and restores progress in another browser.
 - **Phone controller.** The phone sends touches to the server, which passes them straight to that player's computer. The computer still decides what happens, so the phone needs no game data. If the phone goes quiet for two seconds, everything held is let go.
+- **Random varieties (v0.4.0 release).** The player's browser picks the variety and the server checks it, so everyone sees the same vehicle and its seat limit holds.
 - **One input layer.** Phone and gamepad both turn into movement, looking and the keyboard's own keys. New screens work on them without extra code.
 - **Matches.** On a network the city stays closed until the host starts. A stop closes it, a crash does not.
 - **Save file.** Every database table, compressed, with a checksum. Loading replaces everything in one step, and money must match its history or the file is refused.

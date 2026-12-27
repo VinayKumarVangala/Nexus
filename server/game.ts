@@ -2,7 +2,7 @@
 import { randomInt } from 'node:crypto';
 import { ARCHIVE, ARCHIVE_ENTRY, DROPS, GARAGE_ZONE, LANDMARKS, POIS, SPAWN, STEPWELL_DOOR, TICKETS, TRIAL_GATES, dist, npc, onLand } from '../shared/world.ts';
 import type { LandmarkId, PoiId, Vec2 } from '../shared/world.ts';
-import { CASE_PAINT, CATEGORY_IDS, GARAGE_CUT, GARAGE_PRICE, MEDALS, PAINTS, REWARD, TRADE_DAILY_PAIR_LIMIT, TUNE_PRICES, VEHICLES, categoryScore, levelOf, repeatPay, totalScore } from '../shared/rules.ts';
+import { CASE_PAINT, CATEGORY_IDS, GARAGE_CUT, GARAGE_PRICE, MEDALS, PAINTS, REWARD, STYLES, TRADE_DAILY_PAIR_LIMIT, TUNE_PRICES, VEHICLES, categoryScore, levelOf, repeatPay, styleOf, totalScore } from '../shared/rules.ts';
 import type { BoardRow, Category, Job, Peer, Pose, Profile, VehicleKind } from '../shared/rules.ts';
 import { QUESTS, QUEST_KINDS, QUEST_REWARD, checkQuest, lookPearl, makeQuest } from '../shared/quests.ts';
 import type { Quest, QuestKind } from '../shared/quests.ts';
@@ -55,7 +55,7 @@ export class Game {
     const p: Player = {
       row, room: this.roomFor(want), send, movedAt: this.now(), budget: 40, job: null, jobStart: 0, trial: null, chatAt: 0, acts: 0, actsAt: 0, quest: null,
       signal: 100, danger: false, carry: -1, lockAt: 0, seenAt: this.now(), muted: twin?.muted ?? false, sentTo: null, doing: '', part: null, session, away: 0, pad: null,
-      pose: { ...SPAWN, y: 0, r: 0, v: 0, k: '', p: 'cream', on: '' },
+      pose: { ...SPAWN, y: 0, r: 0, v: 0, k: '', s: 0, p: 'cream', on: '' },
     };
     this.players.set(row.id, p);
     const week = Math.floor(this.now() / (7 * 86_400_000));
@@ -99,7 +99,7 @@ export class Game {
     let on = '';
     if (typeof raw.on === 'string' && raw.on) {
       const driver = this.players.get(raw.on);
-      if (driver && driver.room === p.room && driver.pose.k && dist(driver.pose, { x, z }) < 14 && this.riders(driver, p).length < VEHICLES[driver.pose.k].seats - 1) on = raw.on;
+      if (driver && driver.room === p.room && driver.pose.k && dist(driver.pose, { x, z }) < 14 && this.riders(driver, p).length < styleOf(driver.pose.k, driver.pose.s).seats - 1) on = raw.on;
     }
     // Distance is a budget that refills over time, so lag spikes pass and teleports do not.
     p.budget = Math.min(120, p.budget + ((now - p.movedAt) / 1000) * TOP_SPEED);
@@ -108,7 +108,7 @@ export class Game {
     if (step > p.budget || !onLand(x, z, 3)) { p.send({ t: 'place', x: p.pose.x, z: p.pose.z }); return false; }
     p.budget -= step;
     if (step > 0.02 || Math.abs(r - p.pose.r) > 0.01) p.seenAt = now;
-    p.pose = { x, y, z, r, v, k: k || '', p: vehicle?.paint ?? 'cream', on };
+    p.pose = { x, y, z, r, v, k: k || '', s: k && Number.isInteger(raw.s) && STYLES[k][raw.s] ? raw.s : 0, p: vehicle?.paint ?? 'cream', on };
     return true;
   }
   riders(driver: Player, except?: Player) { return this.inRoom(driver.room).filter(q => q !== except && q.pose.on === driver.row.id); }
