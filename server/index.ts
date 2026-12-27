@@ -97,9 +97,11 @@ const addresses = () => given.length || hostKey ? given : (lan ? Object.values(n
 let wrong: number[] = [];
 const guesses = (add: boolean) => { wrong = wrong.filter(t => Date.now() - t < 60_000); if (add) wrong.push(Date.now()); return wrong.length; };
 wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+  let phoneOf: Player | null = null; // set when this connection is a phone used as a controller
   let host: Host | null = null, link: (m: object) => void = () => {}, waiter: (() => void) | null = null;
   let me: Player | null = null, alive = true, count = 0, since = Date.now();
   const send = (m: object) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); };
+  const toPhone = (m: object) => { if ((m as any).t !== 'padout') phoneOf = null; send(m); };
   function enter(m: any) {
     let token = typeof m.token === 'string' ? m.token : '', row = token ? game.store.byToken(token) : null;
     if (m.code) { // a returning player on another browser
@@ -115,14 +117,14 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
     if (row) { row.name = name; row.coat = coat; game.store.save(row); } else ({ token, row } = game.store.create(name, coat));
     link = msg => { send(msg); if ((msg as any).t === 'kicked') ws.close(); };
     me = game.join(row, String(m.room ?? ''), link, String(m.session ?? '').slice(0, 40));
-    send({ t: 'welcome', token, id: row.id, room: me.room, now: Date.now(), pose: me.pose, profile: game.profile(me), op: game.op.view(me.room, row.id) });
+    send({ t: 'welcome', token, id: row.id, room: me.room, now: Date.now(), phone: !!me.pad, pose: me.pose, profile: game.profile(me), op: game.op.view(me.room, row.id) });
   }
   ws.on('error', () => ws.close());
   // Notices a connection that died without saying so, such as a laptop leaving the Wi-Fi.
   ws.on('pong', () => { alive = true; }); const beat = setInterval(() => { if (!alive) return ws.terminate(); alive = false; ws.ping(); }, 10_000);
   ws.on('message', buf => {
     if (Date.now() - since > 1000) { count = 0; since = Date.now(); }
-    if (++count > 80) return ws.close();
+    if (++count > (phoneOf ? 400 : 80)) return ws.close();
     let m: any;
     try { m = JSON.parse(buf.toString()); } catch { return; }
     if (!m || typeof m !== 'object') return;
@@ -130,6 +132,13 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       if (m.t !== 'host') return;
       let reply: object; try { reply = ['continue', 'new', 'end'].includes(m.a?.do) ? matchCommand(m.a) : game.op.command(host, m.a); } catch (e) { console.error('host', e); reply = { ok: false, msg: 'That did not work.' }; }
       return send({ t: 'reply', n: m.n, reply });
+    }
+    if (phoneOf) { if (m.t === 'p' && phoneOf.pad === toPhone) phoneOf.send({ t: 'pad', d: m.d }); return; }
+    if (!me && !waiter && m.t === 'pad') {
+      if (guesses(false) > 12) return send({ t: 'padno', msg: 'Too many wrong codes. Wait a minute.' });
+      const row = store.byCode(m.code); if (!row) { guesses(true); return send({ t: 'padno', msg: 'No player has that code.' }); }
+      const p = game.players.get(row.id); if (!p) return send({ t: 'padwait' });
+      p.pad?.({ t: 'padno', msg: 'Another phone has taken over.' }); p.pad = toPhone; phoneOf = p; p.send({ t: 'padon' }); return send({ t: 'padok', name: row.name });
     }
     if (!me && m.t === 'control') {
       if (!(hostKey ? sameKey(m.key) : isHostPc(req))) { send({ t: 'denied', msg: hostKey ? 'To host, open the host link shown by the start window on the computer running the game.' : 'Only the computer running the game can host. Open http://localhost there.' }); return ws.close(); }
@@ -143,13 +152,14 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
     }
     if (me.send !== link) return; // this connection was replaced
     if (m.t === 'move') game.move(me, m.pose);
+    else if (m.t === 'padout') me.pad?.({ t: 'padout', d: m.d });
     else if (m.t === 'bye') game.leave(me);
     else if (m.t === 'act') send({ t: 'reply', n: m.n, reply: game.act(me, String(m.kind), m.a) });
     else if (m.t === 'chat') game.chat(me, m.msg);
     else if (m.t === 'emote') game.emote(me, m.e);
     else if (m.t === 'board') send({ t: 'board', by: m.by, rows: game.board(me, m.by) });
   });
-  ws.on('close', () => { clearInterval(beat); if (waiter) waiting.delete(waiter); if (me) game.drop(me, link); if (host) game.op.hosts.delete(host); });
+  ws.on('close', () => { clearInterval(beat); if (phoneOf?.pad === toPhone) { phoneOf.pad = null; phoneOf.send({ t: 'padoff' }); } if (waiter) waiting.delete(waiter); if (me) game.drop(me, link); if (host) game.op.hosts.delete(host); });
 });
 setInterval(() => {
   const rooms = new Set([...game.players.values()].map(p => p.room));

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ARCHIVE, DROPS, GARAGE, LAKES, LANDMARKS, NPCS, POIS, SPAWN, STEPWELL, THEATRE, TICKETS, TRIAL_GATES, clampLand, dist, groundY, hourAt, npc, placeName, rainAt } from '../../shared/world.ts';
+import { Input } from './input.ts';
 import type { LandmarkId, NpcId, PoiId, Vec2 } from '../../shared/world.ts';
 import { VEHICLES } from '../../shared/rules.ts';
 import type { Peer, Pose, Profile, VehicleKind } from '../../shared/rules.ts';
@@ -44,7 +45,7 @@ const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).tra
 const head = new THREE.SpotLight('#ffe9c4', 0, 48, 0.5, 0.6, 1.3); stage.scene.add(head, head.target);
 
 // ---- Input ----
-let dragging = false;
+let dragging = false; const input = new Input(ui, net); input.onShoot = () => void shoot(); input.onLook = (x, y) => { if (!joined) return; const k = photo ? 0.0011 : 0.0023; cam.yaw -= x * k; cam.pitch = clamp(cam.pitch + y * k, -0.75, 1.15); cam.idle = 0; };
 canvas.addEventListener('click', () => { if (!joined || ui.busy) return; if (photo && document.pointerLockElement) return void shoot(); try { (canvas.requestPointerLock() as any)?.catch?.(() => {}); } catch { /* dragging still works */ } });
 canvas.addEventListener('pointerdown', () => (dragging = true)); addEventListener('pointerup', () => (dragging = false));
 addEventListener('mousemove', e => { if (!joined || ui.busy || !(document.pointerLockElement || dragging)) return; const k = (photo ? 0.0011 : 0.0023) * (document.pointerLockElement ? 1 : 1.8); cam.yaw -= e.movementX * k; cam.pitch = clamp(cam.pitch + e.movementY * k, -0.75, 1.15); cam.idle = 0; });
@@ -75,8 +76,8 @@ function toggleRide() {
 }
 function drive(dt: number, r: Ride, rain: number) {
   const s = VEHICLES[r.kind], own = net.profile.vehicles.find(q => q.kind === r.kind)!, top = s.top * (1 + own.engine * 0.07), acc = s.accel * (1 + own.engine * 0.12), fx = Math.sin(r.r), fz = Math.cos(r.r); let f = r.vx * fx + r.vz * fz, l = r.vx * fz - r.vz * fx;
-  const gas = ui.busy ? 0 : (down('KeyW', 'ArrowUp') ? 1 : 0) - (down('KeyS', 'ArrowDown') ? 1 : 0), turn = ui.busy ? 0 : (down('KeyA', 'ArrowLeft') ? 1 : 0) - (down('KeyD', 'ArrowRight') ? 1 : 0), hand = !ui.busy && down('Space');
-  r.brake = hand || (gas < 0 && f > 1); if (gas > 0) f += acc * Math.max(0, 1 - (f / top) ** 2) * dt; else if (gas < 0) f -= (f > 0.5 ? 26 : acc * 0.6 * Math.max(0, 1 + f / 9)) * dt; f -= f * (gas ? 0.05 : 0.45) * dt; if (hand) f -= Math.sign(f) * Math.min(Math.abs(f), 12 * dt);
+  const gas = ui.busy ? 0 : clamp((down('KeyW', 'ArrowUp') ? 1 : 0) - (down('KeyS', 'ArrowDown') ? 1 : 0) + input.pedal, -1, 1), turn = ui.busy ? 0 : clamp((down('KeyA', 'ArrowLeft') ? 1 : 0) - (down('KeyD', 'ArrowRight') ? 1 : 0) - input.x * Math.abs(input.x), -1, 1), hand = !ui.busy && down('Space');
+  r.brake = hand || (gas < 0 && f > 1); if (gas > 0) f += gas * acc * Math.max(0, 1 - (f / top) ** 2) * dt; else if (gas < 0) f += gas * (f > 0.5 ? 26 : acc * 0.6 * Math.max(0, 1 + f / 9)) * dt; f -= f * (gas ? 0.05 : 0.45) * dt; if (hand) f -= Math.sign(f) * Math.min(Math.abs(f), 12 * dt);
   r.steer += (turn - r.steer) * Math.min(1, dt * (turn ? 5.5 : 9)); const sp = Math.abs(f), rate = r.steer * s.turn * Math.min(1, sp / 6) * (1 - 0.6 * Math.min(1, sp / top)) * Math.sign(f || 1) * (hand ? 1.45 : 1); r.r += rate * dt;
   const grip = (hand ? 1.5 : 7.5) * (1 - rain * 0.32) * (1 + own.grip * 0.13); l -= l * Math.min(1, grip * dt); slip = Math.max(0, Math.abs(l) - 2.2) / 6; const nx = Math.sin(r.r), nz = Math.cos(r.r); r.vx = nx * f + nz * l * (1); r.vz = nz * f - nx * l;
   // Momentum keeps pointing the old way while the body turns, which is what makes it drift
@@ -86,13 +87,13 @@ function drive(dt: number, r: Ride, rain: number) {
   for (const c of streets.cars) { const d = dist(c, r), R = rad + 1.35; if (d < R && d > 0.01) { const hx = (r.x - c.x) / d, hz = (r.z - c.z) / d; r.x = c.x + hx * R; r.z = c.z + hz * R; r.vx += Math.sin(c.r) * 2 * dt * 10; r.vz += Math.cos(c.r) * 2 * dt * 10; strike(hx, hz); } }
   const wx = r.x - STEPWELL.x, wz = r.z - STEPWELL.z, W = STEPWELL.outer + 1.4; if (Math.abs(wx) < W && Math.abs(wz) < W) { if (Math.abs(wx) > Math.abs(wz)) { r.x = STEPWELL.x + Math.sign(wx) * W; strike(Math.sign(wx), 0); } else { r.z = STEPWELL.z + Math.sign(wz) * W; strike(0, Math.sign(wz)); } }
   { const at = { x: r.x, z: r.z }; if (clampLand(at)) { const hx = at.x - r.x, hz = at.z - r.z, l = Math.hypot(hx, hz) || 1; r.x = at.x; r.z = at.z; strike(hx / l, hz / l); } }
-  if (hit > 3) { sound.play('bump'); shake = Math.min(0.5, hit * 0.03); }
+  if (hit > 3) { input.buzz(60); sound.play('bump'); shake = Math.min(0.5, hit * 0.03); }
   Object.assign(me, { x: r.x, y: 0, z: r.z, r: r.r, v: r.vx * nx + r.vz * nz });
 }
 let shake = 0, rainNow = 0;
 function surface(): Surface { if (under()) return 'metal'; if (indoors()) return 'tile'; if (Math.abs(me.x) < 178 && me.z < -178) return 'stone'; const r = nearestRoad(me); if (r.d < r.road.w / 2) return 'road'; return dist(me, STEPWELL) < 34 && dist(me, STEPWELL) > 18 ? 'grass' : 'stone'; }
 function walk(dt: number) {
-  const ix = ui.busy || frozen > 0 ? 0 : (down('KeyD', 'ArrowRight') ? 1 : 0) - (down('KeyA', 'ArrowLeft') ? 1 : 0), iz = ui.busy || frozen > 0 ? 0 : (down('KeyW', 'ArrowUp') ? 1 : 0) - (down('KeyS', 'ArrowDown') ? 1 : 0), go = Math.hypot(ix, iz), want = go ? (photo ? 1.6 : down('ShiftLeft', 'ShiftRight') ? 6.8 : 3.5) : 0; me.v += (want - me.v) * Math.min(1, dt * (go ? 9 : 13)); if (me.v < 0.02) me.v = 0;
+  const ix = ui.busy || frozen > 0 ? 0 : (down('KeyD', 'ArrowRight') ? 1 : 0) - (down('KeyA', 'ArrowLeft') ? 1 : 0) + input.x, iz = ui.busy || frozen > 0 ? 0 : (down('KeyW', 'ArrowUp') ? 1 : 0) - (down('KeyS', 'ArrowDown') ? 1 : 0) + input.y, go = Math.min(1, Math.hypot(ix, iz)), stick = Math.hypot(input.x, input.y) > 0, want = go ? (photo ? 1.6 * go : down('ShiftLeft', 'ShiftRight') || (stick && go > 0.92) ? 6.8 : 3.5 * go) : 0; me.v += (want - me.v) * Math.min(1, dt * (go ? 9 : 13)); if (me.v < 0.02) me.v = 0;
   if (go) me.r = lerpA(me.r, cam.yaw + Math.atan2(-ix, iz), Math.min(1, dt * 11)); if (me.hurt > 0) me.hurt -= dt; const slope = me.y < -0.1 ? 0.72 : 1; me.x += Math.sin(me.r) * me.v * slope * dt; me.z += Math.cos(me.r) * me.v * slope * dt;
   for (const c of streets.cars) { const d = dist(c, me); if (d < 1.55 && d > 0.01) { me.x = c.x + ((me.x - c.x) / d) * 1.55; me.z = c.z + ((me.z - c.z) / d) * 1.55; if (me.hurt <= 0) { sound.play('horn'); me.hurt = 1.5; } } } if (ride && dist(ride, me) < 1.25) { const d = dist(ride, me) || 1; me.x = ride.x + ((me.x - ride.x) / d) * 1.25; me.z = ride.z + ((me.z - ride.z) / d) * 1.25; }
   resolve(me, me.y, 0.35); resolve(me, me.y, 0.35); clampLand(me); const g = groundY(me.x, me.z); if (me.y > g + 0.01 || me.vy > 0) { me.vy -= 16 * dt; me.y = Math.max(g, me.y + me.vy * dt); if (me.y === g) me.vy = 0; if (g < 0 && me.vy <= 0 && me.y - g < 0.6) { me.y = g; me.vy = 0; } } else { me.y = g; if (!ui.busy && down('Space')) { me.vy = 5.2; me.y += 0.02; } }
@@ -195,6 +196,7 @@ function frame(nowMs: number) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (nowMs - last) / 1000); last = nowMs; step(dt, nowMs / 1000);
 }
 function step(dt: number, t: number) {
+  if (joined) input.update(dt, ui.busy ? 'panel' : driving ? 'drive' : photo ? 'photo' : 'walk', net.profile.coat);
   const online = joined || !!hosting, now = online ? net.now() : Date.now(), hour = hourFix ?? (online ? net.op.sky.hour : null) ?? hourAt(now), rain = rainFix ?? (online ? net.op.sky.rain : null) ?? rainAt(now), un = under(); if (frozen > 0) frozen -= dt;
   streets.update(now, dt, stage.camera.position, rain); rainNow = rain; city.tick(t, now, stage.camera.position); company(dt, t, rain);
   if (hosting) updatePeers(dt, t);
@@ -216,7 +218,7 @@ function step(dt: number, t: number) {
   const lit = driving && ride && stage.night > 0.3; head.intensity = lit ? 260 : 0; if (lit) { const f = [Math.sin(ride!.r), Math.cos(ride!.r)]; head.position.set(ride!.x + f[0] * 1.9, 0.95, ride!.z + f[1] * 1.9); head.target.position.set(ride!.x + f[0] * 16, 0.1, ride!.z + f[1] * 16); }
   const goal = trial ? TRIAL_GATES[trial.gate] : joined && net.profile.job ? DROPS[net.profile.job.drop] : null; beam.visible = !!goal; if (goal) { const r = trial ? 6 : 2.4; beam.position.set(goal.x, 0, goal.z); beam.scale.set(r, trial ? 14 : 34, r); (beam.material as THREE.ShaderMaterial).uniforms.c.value.set(trial ? '#ff9a2a' : '#2fe0c8'); (beam.material as THREE.ShaderMaterial).uniforms.t.value = t; }
   const wheel = driving && ride ? ride.kind : '', shore = Math.min(me.z < -150 && Math.abs(me.x) < 180 ? Math.abs(me.z + 188) : 1e3, ...LAKES.map(l => Math.hypot(Math.max(l.x0 - me.x, 0, me.x - l.x1), Math.max(l.z0 - me.z, 0, me.z - l.z1)))), ear = joined ? me : hosting ? focus : { x: c.position.x, z: c.position.z };
-  sound.update({ rain, inside: online && indoors(), under: un, rpm: wheel ? Math.abs(me.v) / VEHICLES[wheel].top : 0, load: driving && down('KeyW', 'ArrowUp') ? 1 : 0, skid: driving ? Math.min(1, slip) : 0, speed: Math.abs(me.v), kind: wheel, night: stage.night, x: ear.x, z: ear.z, yaw: joined ? cam.yaw : hosting ? hosting.yaw : 0, cars: HEARD(), train: city.train, crowds: CROWDS, water: Math.max(0, 1 - shore / 34), surface: 'stone' });
+  sound.update({ rain, inside: online && indoors(), under: un, rpm: wheel ? Math.abs(me.v) / VEHICLES[wheel].top : 0, load: driving && (down('KeyW', 'ArrowUp') || input.pedal > 0) ? 1 : 0, skid: driving ? Math.min(1, slip) : 0, speed: Math.abs(me.v), kind: wheel, night: stage.night, x: ear.x, z: ear.z, yaw: joined ? cam.yaw : hosting ? hosting.yaw : 0, cars: HEARD(), train: city.train, crowds: CROWDS, water: Math.max(0, 1 - shore / 34), surface: 'stone' });
   if (needFrame && joined && !un && !fadeTo) { needFrame = false; caseFrame(); } stage.render(un); if (joined) hud(hour, rain, goal);
 }
 const CROWDS = [{ x: -40, z: 40, k: 0.5 }, { x: 0, z: 336, k: 0.75 }, { x: LANDMARKS.cyber.x + 34, z: 0, k: 0.32 }];
@@ -237,7 +239,7 @@ function hud(hour: number, rain: number, goal: { x: number; z: number } | null) 
   const dots: { x: number; z: number; c: string; r?: number; edge?: boolean }[] = under() ? [] : [...Object.values(LANDMARKS).map(l => ({ x: l.x, z: l.z, c: '#f4a62a', r: 8 })), ...TASKS.filter(q => doneTasks(net.op) >= q.after && (net.op.steps[q.id] ?? 0) < q.steps.length).map(q => ({ x: q.x, z: q.z, c: '#ffe14a', r: 8 })), ...(net.op.finale.phase !== 'locked' && net.op.finale.phase !== 'done' ? [{ x: FINALE.x, z: FINALE.z, c: '#ffffff', r: 11, edge: true }] : []), ...NPCS.map(n => ({ x: n.x, z: n.z, c: QUEST_KINDS.some(k => QUESTS[k].npc === n.id) ? '#2fd0bc' : ['salma', 'rafiq', 'clerk'].includes(n.id) ? '#ff7a5a' : '#d9a0ff', r: 6 })), { ...POIS.trial, c: '#ff7a5a', r: 7 }]; for (const o of peers.values()) dots.push({ x: o.x, z: o.z, c: '#7dff9a', r: 7, edge: true }); if (way) dots.push({ x: way.x, z: way.z, c: '#ffe14a', r: 9, edge: true }); if (ride && !driving) dots.push({ x: ride.x, z: ride.z, c: '#59b7ff', r: 6, edge: true }); if (goal) dots.push({ ...goal, c: trial ? '#ff9a2a' : '#2fe0c8', r: 10, edge: true }); ui.minimap(me.x, me.z, cam.yaw, me.r, dots, path);
 }
 ui.join(localStorage.getItem('nexus.name') ?? '', localStorage.getItem('nexus.coat') ?? '', async (name, coat, room, code) => {
-  sound.start(); const fresh = !localStorage.getItem('nexus.token'); await net.join(name, coat, room, code); net.onWaiting = () => ui.waitingNote('Waiting for the host to start the match…'); localStorage.setItem('nexus.name', name); localStorage.setItem('nexus.coat', coat); stage.scene.remove(avatar.root); avatar = new Person(coat, net.id.charCodeAt(0)); stage.scene.add(avatar.root); term.coat = coat; joined = true; endingShown = net.op.ending ? net.op.no : -1; ui.show(true); ui.stats(net.profile); applyCase(net.profile); if (fresh || !net.profile.xp) ui.intro();
+  sound.start(); const fresh = !localStorage.getItem('nexus.token'); await net.join(name, coat, room, code); ui.phone = false; net.onWaiting = () => ui.waitingNote('Waiting for the host to start the match…'); localStorage.setItem('nexus.name', name); localStorage.setItem('nexus.coat', coat); stage.scene.remove(avatar.root); avatar = new Person(coat, net.id.charCodeAt(0)); stage.scene.add(avatar.root); term.coat = coat; joined = true; endingShown = net.op.ending ? net.op.no : -1; ui.show(true); ui.stats(net.profile); applyCase(net.profile); if (fresh || !net.profile.xp) ui.intro();
 }, net.hostKey || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) ? async room => {
   sound.start(); const r = await net.control(room); hosting = new Control(ui, canvas, r.info, r.links, id => { const o = peers.get(id); return o ? { x: o.x, y: o.person.root.position.y, z: o.z, r: o.r, v: o.v, wheels: !!o.car || !!o.peer.pose.on } : null; }); endingShown = r.info.op.ending ? r.info.op.no : -1; document.body.classList.add('hosting');
 } : null);

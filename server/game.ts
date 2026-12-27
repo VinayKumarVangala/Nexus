@@ -22,7 +22,7 @@ export type Player = {
   row: Row; room: string; send: Send; pose: Pose; movedAt: number; budget: number; job: Job | null; jobStart: number;
   trial: { gate: number; start: number } | null; chatAt: number; acts: number; actsAt: number; quest: Quest | null;
   signal: number; danger: boolean; carry: number; lockAt: number; seenAt: number; muted: boolean; sentTo: { x: number; z: number; again: number } | null; doing: string; part: Puzzle | null;
-  session: string; away: number;
+  session: string; away: number; pad: Send | null;
 };
 type Reply = { ok: boolean; msg?: string;[k: string]: unknown };
 const no = (msg: string): Reply => ({ ok: false, msg });
@@ -54,7 +54,7 @@ export class Game {
     if (twin) { twin.send({ t: 'kicked' }); this.leave(twin); }
     const p: Player = {
       row, room: this.roomFor(want), send, movedAt: this.now(), budget: 40, job: null, jobStart: 0, trial: null, chatAt: 0, acts: 0, actsAt: 0, quest: null,
-      signal: 100, danger: false, carry: -1, lockAt: 0, seenAt: this.now(), muted: twin?.muted ?? false, sentTo: null, doing: '', part: null, session, away: 0,
+      signal: 100, danger: false, carry: -1, lockAt: 0, seenAt: this.now(), muted: twin?.muted ?? false, sentTo: null, doing: '', part: null, session, away: 0, pad: null,
       pose: { ...SPAWN, y: 0, r: 0, v: 0, k: '', p: 'cream', on: '' },
     };
     this.players.set(row.id, p);
@@ -68,7 +68,8 @@ export class Game {
     if (this.players.get(p.row.id) !== p || p.send !== send) return; // already replaced by a newer connection
     p.away = this.now(); p.send = () => {}; p.pose = { ...p.pose, v: 0 }; this.op.log(p.room, `${p.row.name} lost the connection`, true); this.op.changed(p.room);
   }
-  leave(p: Player) { if (this.players.get(p.row.id) !== p) return; this.players.delete(p.row.id); this.op.left(p); }
+  leave(p: Player) {
+    p.pad?.({ t: 'padoff' }); p.pad = null; if (this.players.get(p.row.id) !== p) return; this.players.delete(p.row.id); this.op.left(p); }
 
   saveAll() { for (const p of this.players.values()) this.store.save(p.row); this.op.saveAll(); }
 
