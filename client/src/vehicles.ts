@@ -1,5 +1,6 @@
-// The shapes of the three cars and three bikes a call can bring. Lengths are metres, +z is forward.
+// The shapes of the three cars and three bikes a call can bring, and the boats on the lake. Lengths are metres, +z is forward.
 import * as THREE from 'three';
+import { BOATS } from '../../shared/world.ts';
 
 type Mat = THREE.Material; type V = [number, number, number];
 export type Kit = {
@@ -77,5 +78,21 @@ function cityBike(k: Kit) {
   rod([-0.36, 1.05, 0.38], [0.36, 1.05, 0.38], 0.015, chrome); box(0.22, 0.2, 0.12, paint, 0, 0.92, 0.55); lamp(0.08, 0, 0.92, 0.625); box(0.14, 0.07, 0.04, tail, 0, 0.72, -0.98); for (const z of [0.72, -0.66]) { const g = k.mesh(new THREE.TorusGeometry(0.35, 0.045, 6, 18, 2), paint, T, 0, 0.31, z); g.rotation.set(0, Math.PI / 2, 0); g.rotateZ(z > 0 ? 0.87 : 0.37); }
   return seats([0, 0.42, -0.2], [0, 0.42, -0.6]);
 }
+const hull = (k: Kit, w: number, back: number, front: number, h: number, m: Mat, y = 0) => { const s = new THREE.Shape(); s.moveTo(-w * 0.8, back); s.lineTo(w * 0.8, back); s.quadraticCurveTo(w * 1.1, (back + front) * 0.3, w * 0.85, front * 0.45); s.quadraticCurveTo(w * 0.5, front * 0.85, 0, front); s.quadraticCurveTo(-w * 0.5, front * 0.85, -w * 0.85, front * 0.45); s.quadraticCurveTo(-w * 1.1, (back + front) * 0.3, -w * 0.8, back); return k.mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2, curveSegments: 10 }).rotateX(Math.PI / 2).translate(0, y + h, 0), m, k.T); };
+function speedboat(k: Kit) {
+  const { box, rod } = tools(k), { paint, dark, chrome, glass, front, tail } = k, white = k.mat('#e4dfd2', 0.4); hull(k, 1.05, -2.5, 3.1, 0.62, white, -0.12); hull(k, 1.12, -2.55, 3.2, 0.16, paint, 0.5); hull(k, 0.82, -2.1, 1.2, 0.06, k.mat('#8a5a34', 0.7), 0.66);
+  box(1.5, 0.5, 0.05, glass, 0, 1.0, 0.95, -0.6); rod([-0.75, 1.2, 0.83], [0.75, 1.2, 0.83], 0.02, chrome); for (const z of [-0.3, -1.4]) { box(1.4, 0.16, 0.5, dark, 0, 0.82, z); box(1.4, 0.42, 0.1, dark, 0, 1.05, z - 0.27, -0.15); } box(0.5, 0.62, 0.42, dark, 0, 0.92, -2.7); box(0.16, 0.8, 0.2, chrome, 0, 0.2, -2.75);
+  for (const x of [-0.7, 0.7]) { rod([x, 0.72, 1.6], [x * 0.35, 0.86, 2.7], 0.02, chrome); box(0.14, 0.08, 0.05, tail, x, 0.62, -2.62); } box(0.2, 0.08, 0.05, front, 0, 0.76, 2.95); return seats([0.36, 0.4, -0.25], [-0.36, 0.4, -0.25], [0.36, 0.4, -1.35], [-0.36, 0.4, -1.35]);
+}
+function fishingBoat(k: Kit) {
+  const { box, rod, lamp } = tools(k), { paint, dark, tail } = k, wood = k.mat('#7a5230', 0.85); hull(k, 1.0, -2.6, 3.0, 0.7, paint, -0.12); hull(k, 1.05, -2.65, 3.1, 0.1, wood, 0.56); hull(k, 0.8, -2.3, 2.1, 0.05, k.mat('#5a3a20', 0.9), 0.63);
+  for (const x of [-0.85, 0.85]) for (const z of [-1.9, 1.1]) rod([x, 0.6, z], [x, 2.25, z], 0.035, wood); k.profile([[-2.2, 2.2], [-0.4, 2.62, 1.4, 2.2], [1.4, 2.26], [-0.4, 2.68, -2.2, 2.26]], 2.0, k.mat('#d9a21a', 0.8), 0.02); for (const z of [-1.6, -0.5, 0.6]) box(1.6, 0.08, 0.34, wood, 0, 0.92, z);
+  box(0.4, 0.5, 0.4, dark, 0, 0.95, -2.5); rod([0, 1.1, -2.4], [0.3, 1.2, -1.7], 0.025, dark); lamp(0.09, 0, 2.05, 1.3); box(0.12, 0.08, 0.05, tail, 0, 0.62, -2.72); return seats([0.25, 0.5, -1.6], [-0.4, 0.5, -0.5], [0.4, 0.5, -0.5], [0, 0.5, 0.6]);
+}
+function swanBoat(k: Kit) {
+  const { box, rod } = tools(k), { paint, tail, T } = k, white = k.mat('#e4dfd2', 0.5), beak = k.mat('#e07a1a', 0.5); const body = k.mesh(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.5), white, T, 0, 0.55, 0); body.scale.set(1.05, 0.85, 1.9); hull(k, 0.66, -1.05, 1.2, 0.06, k.mat('#6a4a30', 0.9), 0.34);
+  const neck = new THREE.CatmullRomCurve3([[0, 0.5, 1.55], [0, 1.2, 2.05], [0, 1.9, 1.75], [0, 2.4, 1.6], [0, 2.62, 1.9]].map(([x, y, z]) => new THREE.Vector3(x, y, z))); k.mesh(new THREE.TubeGeometry(neck, 20, 0.19, 10), white, T); k.mesh(new THREE.SphereGeometry(0.27, 14, 10), white, T, 0, 2.64, 1.95); const b = k.mesh(new THREE.ConeGeometry(0.12, 0.42, 8), beak, T, 0, 2.58, 2.35); b.rotation.x = Math.PI / 2 + 0.15; for (const x of [-0.17, 0.17]) k.mesh(new THREE.SphereGeometry(0.045, 6, 5), k.dark, T, x, 2.72, 2.12);
+  for (const x of [-1, 1]) { const w = k.mesh(new THREE.SphereGeometry(0.8, 14, 8), white, T, x * 1.0, 0.75, -0.35); w.scale.set(0.22, 0.6, 1.5); w.rotation.x = 0.25; for (const z of [-0.9, 0.75]) rod([x * 0.8, 0.7, z], [x * 0.8, 1.95, z], 0.025, white); } k.profile([[-1.25, 1.95], [-0.1, 2.25, 1.05, 1.95], [1.05, 2.0], [-0.1, 2.3, -1.25, 2.0]], 1.8, paint, 0.02); box(1.5, 0.14, 0.45, paint, 0, 0.62, -0.35); box(1.5, 0.5, 0.1, paint, 0, 0.9, -0.62, -0.15); box(0.12, 0.08, 0.05, tail, 0, 0.6, -1.92); return seats([0.36, 0.22, -0.3], [-0.36, 0.22, -0.3]);
+}
 /** In the same order as STYLES in the shared rules. */
-export const SHAPES = { car: [offroadCar, suv, sportsCar], bike: [offroadBike, sportsBike, cityBike], auto: [] as ((k: Kit) => THREE.Vector3[])[] };
+export const SHAPES = { car: [offroadCar, suv, sportsCar], bike: [offroadBike, sportsBike, cityBike], auto: [] as ((k: Kit) => THREE.Vector3[])[], boat: BOATS.map((_, i) => [speedboat, fishingBoat, swanBoat][i % 3]) };

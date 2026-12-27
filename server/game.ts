@@ -1,8 +1,8 @@
 // The referee. Clients ask; this file decides.
 import { randomInt } from 'node:crypto';
-import { ARCHIVE, ARCHIVE_ENTRY, DROPS, GARAGE_ZONE, LANDMARKS, POIS, SPAWN, STEPWELL_DOOR, TICKETS, TRIAL_GATES, dist, npc, onLand } from '../shared/world.ts';
+import { ARCHIVE, ARCHIVE_ENTRY, BOATS, DROPS, GARAGE_ZONE, LANDMARKS, POIS, SPAWN, STEPWELL_DOOR, TICKETS, TRIAL_GATES, clampLand, dist, npc, onLand, onWater } from '../shared/world.ts';
 import type { LandmarkId, PoiId, Vec2 } from '../shared/world.ts';
-import { CASE_PAINT, CATEGORY_IDS, GARAGE_CUT, GARAGE_PRICE, MEDALS, PAINTS, REWARD, STYLES, TRADE_DAILY_PAIR_LIMIT, TUNE_PRICES, VEHICLES, categoryScore, levelOf, repeatPay, styleOf, totalScore } from '../shared/rules.ts';
+import { CASE_PAINT, CATEGORY_IDS, FOR_SALE, GARAGE_CUT, GARAGE_PRICE, MEDALS, PAINTS, REWARD, STYLES, TRADE_DAILY_PAIR_LIMIT, TUNE_PRICES, VEHICLES, categoryScore, levelOf, repeatPay, styleOf, totalScore } from '../shared/rules.ts';
 import type { BoardRow, Category, Job, Peer, Pose, Profile, VehicleKind } from '../shared/rules.ts';
 import { QUESTS, QUEST_KINDS, QUEST_REWARD, checkQuest, lookPearl, makeQuest } from '../shared/quests.ts';
 import type { Quest, QuestKind } from '../shared/quests.ts';
@@ -90,7 +90,12 @@ export class Game {
     if (x === null || y === null || z === null || r === null || v === null) return false;
     const now = this.now(), k = raw.k as VehicleKind | '';
     const vehicle = k ? p.row.vehicles.find(q => q.kind === k) : null;
-    if (k && !vehicle) return false;
+    const boat = k === 'boat';
+    if (boat) { // free to take, one player each, from where it is tied up
+      if (!STYLES.boat[raw.s] || !onWater(x, z, 3)) return false;
+      const mine = p.pose.k === 'boat' && p.pose.s === raw.s;
+      if (!mine && (dist(p.pose, BOATS[raw.s]) > 14 || this.inRoom(p.room).some(q => q !== p && q.pose.k === 'boat' && q.pose.s === raw.s))) { this.place(p, { x: BOATS[raw.s].x, z: -184 }); return false; }
+    } else if (k && !vehicle) return false;
     // After the server moves someone, positions sent before they noticed are ignored.
     if (p.sentTo) {
       if (dist(p.sentTo, { x, z }) > 8) { if (now > p.sentTo.again) { p.sentTo.again = now + 1500; p.send({ t: 'place', x: p.sentTo.x, z: p.sentTo.z }); } return false; }
@@ -101,14 +106,16 @@ export class Game {
       const driver = this.players.get(raw.on);
       if (driver && driver.room === p.room && driver.pose.k && dist(driver.pose, { x, z }) < 14 && this.riders(driver, p).length < styleOf(driver.pose.k, driver.pose.s).seats - 1) on = raw.on;
     }
+    const afloat = boat || (!!on && this.players.get(on)!.pose.k === 'boat' && onWater(x, z, 8));
+    if (!afloat && onWater(p.pose.x, p.pose.z, 3)) clampLand(p.pose); // stepping ashore starts from the promenade
     // Distance is a budget that refills over time, so lag spikes pass and teleports do not.
     p.budget = Math.min(120, p.budget + ((now - p.movedAt) / 1000) * TOP_SPEED);
     p.movedAt = now;
     const step = Math.hypot(x - p.pose.x, z - p.pose.z);
-    if (step > p.budget || !onLand(x, z, 3)) { p.send({ t: 'place', x: p.pose.x, z: p.pose.z }); return false; }
+    if (step > p.budget || !(afloat || onLand(x, z, 3))) { p.send({ t: 'place', x: p.pose.x, z: p.pose.z }); return false; }
     p.budget -= step;
     if (step > 0.02 || Math.abs(r - p.pose.r) > 0.01) p.seenAt = now;
-    p.pose = { x, y, z, r, v, k: k || '', s: k && Number.isInteger(raw.s) && STYLES[k][raw.s] ? raw.s : 0, p: vehicle?.paint ?? 'cream', on };
+    p.pose = { x, y, z, r, v, k: k || '', s: k && Number.isInteger(raw.s) && STYLES[k][raw.s] ? raw.s : 0, p: boat ? BOATS[raw.s].paint : vehicle?.paint ?? 'cream', on };
     return true;
   }
   riders(driver: Player, except?: Player) { return this.inRoom(driver.room).filter(q => q !== except && q.pose.on === driver.row.id); }
@@ -295,7 +302,7 @@ export class Game {
     const v = row.vehicles.find(q => q.kind === a.kind);
     let price = 0, apply: () => void, label = '';
     if (a.what === 'vehicle') {
-      if (!Object.hasOwn(VEHICLES, String(a.kind)) || v) return no('You already own that.');
+      if (!FOR_SALE.includes(a.kind) || v) return no('You already own that.');
       const kind = a.kind as VehicleKind;
       price = VEHICLES[kind].price; label = VEHICLES[kind].name;
       apply = () => row.vehicles.push({ kind, paint: kind === 'auto' ? 'marigold' : 'cream', engine: 0, grip: 0 });

@@ -1,5 +1,5 @@
 // The road network as points and links, for the map's route line and for calling a vehicle.
-import { BRIDGE, ZONES } from '../../shared/world.ts';
+import { BRIDGE, UPPAL_ROAD, ZONES } from '../../shared/world.ts';
 import type { Vec2 } from '../../shared/world.ts';
 export type Road = { x0: number; z0: number; x1: number; z1: number; w: number };
 export const ROADS: Road[] = [];
@@ -8,7 +8,7 @@ for (const Z of ZONES) {
   for (const r of Z.rx) if (!(Z.id === 'hitec' && r.c === -170)) ROADS.push({ x0: r.c, x1: r.c, z0: c, z1: d, w: r.w });
   for (const r of Z.rz) if (!(Z.id === 'old' && r.c === 170)) ROADS.push({ x0: a, x1: b, z0: r.c, z1: r.c, w: r.w });
 }
-ROADS.push({ x0: -280, x1: -170, z0: 0, z1: 0, w: BRIDGE.half * 2 });
+ROADS.push({ x0: -280, x1: -170, z0: 0, z1: 0, w: BRIDGE.half * 2 }, { x0: UPPAL_ROAD.x0, x1: UPPAL_ROAD.x1, z0: UPPAL_ROAD.z, z1: UPPAL_ROAD.z, w: UPPAL_ROAD.w });
 
 const key = (p: Vec2) => `${p.x},${p.z}`, nodes = new Map<string, Vec2>(), links = new Map<string, Set<string>>();
 const on = (r: Road, p: Vec2) => p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1;

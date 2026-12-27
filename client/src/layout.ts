@@ -1,6 +1,6 @@
 // Where everything solid stands. Pure numbers, so tests can check that every place can be reached.
 import { FINALE, TASKS } from '../../shared/operation.ts';
-import { ARCHIVE, CAFE, CLOCK, GARAGE, LAKES, LANDMARKS, PILLARS, SIDEWALK, STEPWELL, TANK, THEATRE, THEATRE_PARTITION, ZONES, SPAWN, onLand, groundY } from '../../shared/world.ts';
+import { ARCHIVE, CAFE, CLOCK, GARAGE, LAKES, LANDMARKS, PILLARS, SIDEWALK, STADIUM, STEPWELL, TANK, THEATRE, THEATRE_PARTITION, ZONES, SPAWN, UPPAL, inArchive, onLand, groundY, rough, trailDist } from '../../shared/world.ts';
 import type { Rect } from '../../shared/world.ts';
 
 export type Solid = Rect & { y0: number; y1: number };
@@ -13,6 +13,14 @@ export function rng(seed: number) {
 const spans = (roads: { c: number; w: number }[]) => roads.slice(1).map((r, i) => [roads[i].c + roads[i].w / 2, r.c - r.w / 2]);
 export type Block = Rect & { zone: string };
 export const BLOCKS: Block[] = ZONES.flatMap(q => spans(q.rz).flatMap(([z0, z1]) => spans(q.rx).map(([x0, x1]) => ({ x0, x1, z0, z1, zone: q.id }))));
+
+/** Boulders and trees of Uppal, kept clear of the road, the trail and the stadium. */
+const scatter = (seed: number, n: number, gap: number, size: () => number, taken: { x: number; z: number; r: number }[]) => {
+  const q = rng(seed), out: { x: number; z: number; r: number }[] = [];
+  for (let i = 0; i < n * 6 && out.length < n; i++) { const p = { x: UPPAL.x0 + 22 + q() * (UPPAL.x1 - UPPAL.x0 - 30), z: UPPAL.z0 + 8 + q() * (UPPAL.z1 - UPPAL.z0 - 16), r: size() }; if (rough(p.x, p.z) === 2 && trailDist(p.x, p.z) > gap + p.r && Math.hypot(p.x - 336, p.z - 51) > 10 && [...taken, ...out].every(o => Math.hypot(o.x - p.x, o.z - p.z) > o.r + p.r + 2.6)) out.push(p); }
+  return out;
+};
+const rs = rng(31); export const ROCKS = scatter(8, 70, 6, () => 0.8 + rs() ** 2 * 2.6, []), TREES = scatter(9, 90, 6, () => 0.3, ROCKS);
 
 function build() {
   const r = rng(1987), buildings: Building[] = [], slabs: Slab[] = []; let zone = 'metro';
@@ -72,6 +80,9 @@ function build() {
   slab(-155, -83, 460, 476, 0, 11, 'none'); slab(-126, -112, 441, 454, 0, 0.6, 'none');
   for (const t of [...TASKS.filter(q => !q.team), { x: FINALE.x, z: FINALE.z }]) slab(t.x - 0.5, t.x + 0.5, t.z - 0.5, t.z + 0.5, 0, 2.1, 'none');
   slab(-17, -15, 315, 317, 0, 0.5, 'none');
+  // ---- Uppal ----
+  zone = 'uppal'; for (const q of ROCKS) slab(q.x - q.r * 0.85, q.x + q.r * 0.85, q.z - q.r * 0.85, q.z + q.r * 0.85, 0, groundY(q.x, q.z) + q.r * 0.9, 'none'); for (const t of TREES) slab(t.x - 0.25, t.x + 0.25, t.z - 0.25, t.z + 0.25, 0, groundY(t.x, t.z) + 3, 'none');
+  strips(STADIUM.x, STADIUM.z, 11, (x, z) => { const d = Math.hypot(x, z); return d > STADIUM.inner && d < STADIUM.outer && Math.abs(x) > STADIUM.gate; }, 50, 1); for (const s of [-1, 1]) for (const x of [-6.4, 6.4]) slab(STADIUM.x + x - 0.45, STADIUM.x + x + 0.45, STADIUM.z + s * 49.6 - 0.45, STADIUM.z + s * 49.6 + 0.45, 0, 6.6, 'none'); for (const s of [-7, 7]) slab(332.8, 333.2, 60 + s - 0.2, 60 + s + 0.2, 0, 6, 'none');
   // Bazaar stalls
   for (let i = 0; i < 6; i++) for (const z of [31, 46]) slab(-70 + i * 9.2, -66 + i * 9.2, z - 1.2, z + 1.2, 0, 1, 'wood');
   // Cafe counter
@@ -147,7 +158,7 @@ export function walkable(start: { x: number; z: number }, limit: (x: number, z: 
 let city: ReturnType<typeof walkable> | null = null;
 /** The nearest spot a person can walk away from, used when the host puts someone down. */
 export function openGround(x: number, z: number): { x: number; z: number } {
-  city ??= walkable(SPAWN, (a, b) => a < 400 && onLand(a, b));
+  city ??= walkable(SPAWN, (a, b) => !inArchive(a) && onLand(a, b));
   for (let r = 0; r < 90; r++) for (let i = 0, n = Math.max(1, r * 6); i < n; i++) { const p = { x: x + Math.cos((i / n) * 6.2832) * r, z: z + Math.sin((i / n) * 6.2832) * r }; if (city(p, 0.4)) return p; }
   return { x: SPAWN.x, z: SPAWN.z };
 }
