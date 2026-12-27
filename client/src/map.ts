@@ -1,18 +1,19 @@
 // Drawing the city from above: the small map in the corner and the full map on M.
-import { HUSSAIN_SAGAR, LAKES, LANDMARKS, NPCS, PILLARS, POIS, STEPWELL, THEATRE, TRIAL_GATES } from '../../shared/world.ts';
+import { BOATS, HUSSAIN_SAGAR, LAKES, LANDMARKS, NPCS, PILLARS, POIS, STADIUM, STEPWELL, THEATRE, TRAIL, TRAIL_HALF, TRIAL_GATES, UPPAL } from '../../shared/world.ts';
 import type { Vec2 } from '../../shared/world.ts';
 import { TASKS, doneTasks } from '../../shared/operation.ts';
 import type { OpView } from '../../shared/operation.ts';
 import { QUESTS, QUEST_KINDS } from '../../shared/quests.ts';
 import type { Profile } from '../../shared/rules.ts';
-import { BLOCKS, buildings } from './layout.ts';
+import { BLOCKS, ROCKS, TREES, buildings } from './layout.ts';
 import { ROADS } from './roads.ts';
 import { h } from './ui.ts';
 import type { UI } from './ui.ts';
 
-export const BOUNDS = { x0: -540, x1: 200, z0: -430, z1: 520 };
+export const BOUNDS = { x0: -540, x1: 560, z0: -430, z1: 520 };
 export function paint(c: CanvasRenderingContext2D) {
   const R = (x0: number, x1: number, z0: number, z1: number) => c.fillRect(x0, z0, x1 - x0, z1 - z0); c.fillStyle = '#1b1721'; R(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1); c.fillStyle = '#1d5566'; R(BOUNDS.x0, BOUNDS.x1, HUSSAIN_SAGAR.z0, HUSSAIN_SAGAR.z1); c.fillStyle = '#1b1721'; R(BOUNDS.x0, -240, HUSSAIN_SAGAR.z0, HUSSAIN_SAGAR.z1); c.fillStyle = '#5c5262'; R(-178, 178, -188, -176);
+  c.fillStyle = '#1b1721'; R(240, BOUNDS.x1, HUSSAIN_SAGAR.z0, HUSSAIN_SAGAR.z1); c.fillStyle = '#4d4a30'; R(UPPAL.x0, UPPAL.x1, UPPAL.z0, UPPAL.z1); c.strokeStyle = '#b98a5a'; c.lineWidth = TRAIL_HALF * 2; c.lineJoin = 'round'; c.beginPath(); TRAIL.forEach((p, i) => (i ? c.lineTo(p.x, p.z) : c.moveTo(p.x, p.z))); c.stroke(); c.fillStyle = '#5a6a3c'; for (const t of TREES) R(t.x - 1.5, t.x + 1.5, t.z - 1.5, t.z + 1.5); c.fillStyle = '#80715f'; for (const q of ROCKS) R(q.x - q.r, q.x + q.r, q.z - q.r, q.z + q.r); c.fillStyle = '#4a8a3c'; c.beginPath(); c.arc(STADIUM.x, STADIUM.z, STADIUM.inner, 0, 7); c.fill(); c.strokeStyle = '#d9d2c2'; c.lineWidth = STADIUM.outer - STADIUM.inner; for (const s of [0, Math.PI]) { c.beginPath(); c.arc(STADIUM.x, STADIUM.z, 41, s - Math.PI / 2 + 0.13, s + Math.PI / 2 - 0.13); c.stroke(); }
   c.fillStyle = '#3a3240'; for (const b of BLOCKS) R(b.x0, b.x1, b.z0, b.z1); c.fillStyle = '#1d5566'; for (const l of LAKES) R(l.x0, l.x1, l.z0, l.z1); c.fillStyle = '#8f8372'; for (const r of ROADS) R(Math.min(r.x0, r.x1) - r.w / 2, Math.max(r.x0, r.x1) + r.w / 2, Math.min(r.z0, r.z1) - (r.x0 === r.x1 ? 0 : r.w / 2), Math.max(r.z0, r.z1) + (r.x0 === r.x1 ? 0 : r.w / 2));
   c.fillStyle = '#5a4c5e'; for (const b of buildings) R(b.x0, b.x1, b.z0, b.z1); c.fillStyle = '#9a4353'; R(THEATRE.x0, THEATRE.x1, THEATRE.z0, THEATRE.z1); c.fillStyle = '#2a4a4a'; R(STEPWELL.x - 16, STEPWELL.x + 16, STEPWELL.z - 16, STEPWELL.z + 16);
   c.fillStyle = '#d9bd86'; const ch = LANDMARKS.charminar; for (const a of [-1, 1]) for (const b of [-1, 1]) R(ch.x + a * 8 - 3.6, ch.x + a * 8 + 3.6, ch.z + b * 8 - 3.6, ch.z + b * 8 + 3.6); R(82, 158, 408, 411); R(82, 85, 408, 480); R(155, 158, 408, 480); R(82, 158, 477, 480); R(100, 150, 432, 474); R(-155, -83, 460, 476);
@@ -21,8 +22,8 @@ export function paint(c: CanvasRenderingContext2D) {
 }
 export const base = (() => { let b: HTMLCanvasElement | null = null; return () => { if (b) return b; b = document.createElement('canvas'); b.width = (BOUNDS.x1 - BOUNDS.x0) * 2; b.height = (BOUNDS.z1 - BOUNDS.z0) * 2; const c = b.getContext('2d')!; c.scale(2, 2); c.translate(-BOUNDS.x0, -BOUNDS.z0); paint(c); return b; }; })();
 
-const ROAD_NAMES: [string, number, number, number][] = [['Metro Avenue', 0, -110, 1], ['Ring Road', 170, -90, 1], ['Tank Bund Road', -40, -170, 0], ['Cinema Road', 128, -60, 0], ['Bazaar Road', 128, 60, 0], ['Cable Bridge', -225, 0, 0], ['Cyber Towers Road', -395, 118, 1], ['Mindspace Road', -455, -60, 0], ['Charminar Road', 70, 226, 1], ['Laad Bazaar Lane', 0, 270, 0], ['Pathergatti', 0, 390, 0], ['Fort Road', 170, 330, 1], ['Palace Road', -170, 330, 1]];
-const AREAS: [string, number, number][] = [['METRO DISTRICT', 85, 0], ['HITEC CITY', -455, 0], ['OLD CITY', -120, 225], ['HUSSAIN SAGAR', 0, -350], ['DURGAM CHERUVU', -225, 32]];
+const ROAD_NAMES: [string, number, number, number][] = [['Metro Avenue', 0, -110, 1], ['Ring Road', 170, -90, 1], ['Tank Bund Road', -40, -170, 0], ['Cinema Road', 128, -60, 0], ['Bazaar Road', 128, 60, 0], ['Cable Bridge', -225, 0, 0], ['Cyber Towers Road', -395, 118, 1], ['Mindspace Road', -455, -60, 0], ['Charminar Road', 70, 226, 1], ['Laad Bazaar Lane', 0, 270, 0], ['Pathergatti', 0, 390, 0], ['Fort Road', 170, 330, 1], ['Palace Road', -170, 330, 1], ['Uppal Road', 204, 60, 0]];
+const AREAS: [string, number, number][] = [['METRO DISTRICT', 85, 0], ['HITEC CITY', -455, 0], ['OLD CITY', -120, 225], ['HUSSAIN SAGAR', 0, -350], ['DURGAM CHERUVU', -225, 32], ['UPPAL', 450, -40]];
 export type Live = { x: number; z: number; r: number; goal: (Vec2 & { name: string }) | null; path: Vec2[]; ride: Vec2 | null; peers: (Vec2 & { name: string })[]; way: (Vec2 & { name: string }) | null };
 type Mark = Vec2 & { name: string; sub: string; icon: string; color: string; group: Group };
 type Group = 'main' | 'sights' | 'jobs' | 'shops' | 'people';
@@ -33,7 +34,7 @@ export function marks(p: Profile, op: OpView): Mark[] {
   const n = doneTasks(op); for (const t of TASKS) { const s = op.steps[t.id] ?? 0; if (n >= t.after || s) put('main', t, t.title, s >= t.steps.length ? 'Done' : t.team ? 'Together' : `Part ${s + 1} of ${t.steps.length}`); }
   for (const [id, l] of Object.entries(LANDMARKS)) put('sights', l, l.name, p.photos.includes(id as never) ? 'Photographed' : 'Not photographed yet');
   put('sights', { x: -14, z: 0 }, 'Sri Vaikunta Talkies', p.case.stage === 'done' ? 'Case 007, closed' : 'Closed since 1987');
-  put('shops', NPCS[0], "Salma's Irani Cafe", 'Chai, and hints'); put('shops', NPCS[1], "Rafiq's Garage", 'Vehicles, paint, tuning'); put('shops', NPCS[2], 'Parcel Office', 'Delivery work'); put('shops', POIS.trial, 'Ring Road Race', `${TRIAL_GATES.length} gates, one lap`);
+  put('shops', NPCS[0], "Salma's Irani Cafe", 'Chai, and hints'); put('shops', NPCS[1], "Rafiq's Garage", 'Vehicles, paint, tuning'); put('shops', NPCS[2], 'Parcel Office', 'Delivery work'); put('shops', POIS.trial, 'Ring Road Race', `${TRIAL_GATES.length} gates, one lap`); for (const i of [1, 4, 7]) put('shops', { x: BOATS[i].x, z: -186 }, 'Boats', 'Take one from the railing');
   for (const k of QUEST_KINDS) { const n = NPCS.find(q => q.id === QUESTS[k].npc)!, d = p.quests[k] ?? 0; put('jobs', n, n.name, d === 3 ? `${QUESTS[k].title}: all done` : `${QUESTS[k].title}: ${d} of 3`); }
   const busy = new Set<string>(['salma', 'rafiq', 'clerk', ...QUEST_KINDS.map(k => QUESTS[k].npc)]); for (const n of NPCS) if (!busy.has(n.id)) put('people', n, n.name, n.job); return out;
 }

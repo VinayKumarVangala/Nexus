@@ -1,7 +1,8 @@
 // Turns the layout into a lit, rainy district.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ARCHIVE, BRIDGE, CLOCK, HUSSAIN_SAGAR, LEVERS, PILLARS, POIS, STEPWELL, SYMBOLS, TANK, TICKETS, ZONES, groundY, onLand } from '../../shared/world.ts';
+import { ARCHIVE, BRIDGE, CLOCK, HUSSAIN_SAGAR, LEVERS, PILLARS, POIS, STEPWELL, SYMBOLS, TANK, TICKETS, UPPAL, ZONES, groundY, onLand } from '../../shared/world.ts';
+import { buildUppal } from './uppal.ts';
 import { BLOCKS, buildings, rng, slabs } from './layout.ts';
 import * as tx from './textures.ts';
 import { buildLandmarks } from './landmarks.ts';
@@ -231,11 +232,11 @@ export function buildCity(): City {
 
   // ---- Skyline beyond the ring road ----
   const far: THREE.BufferGeometry[] = []; const fr = rng(99);
-  for (let i = 0; i < 1100; i++) { const x = -740 + fr() * 1140, z = -660 + fr() * 1380, w = 16 + fr() * 20, h = (12 + fr() ** 2 * 85) * (z > 190 ? 0.32 : 1); if (onLand(x, z, w / 2 + 14) || !onLand(x, z, 150) && z > -430 || (x > -215 && x < 215 && z > -440 && z < 0) || x > 400 || fr() < 0.45 || (z < -430 && z < -560)) continue; for (const [dx, dz, ry] of [[w / 2, 0, X], [-w / 2, 0, -X], [0, w / 2, 0], [0, -w / 2, Math.PI]]) far.push(tinted(quad(w, h, x + dx, h / 2, z + dz, ry, [Math.floor(fr() * 8) / 8, 0, Math.round(w / 4) / 8, h / 28]), tints[6])); }
+  for (let i = 0; i < 1100; i++) { const x = -740 + fr() * 1140, z = -660 + fr() * 1380, w = 16 + fr() * 20, h = (12 + fr() ** 2 * 85) * (z > 190 ? 0.32 : 1); if (onLand(x, z, w / 2 + 14) || !onLand(x, z, 150) && z > -430 || (x > -215 && x < 215 && z > -440 && z < 0) || x > 190 || fr() < 0.45 || (z < -430 && z < -560)) continue; for (const [dx, dz, ry] of [[w / 2, 0, X], [-w / 2, 0, -X], [0, w / 2, 0], [0, -w / 2, Math.PI]]) far.push(tinted(quad(w, h, x + dx, h / 2, z + dz, ry, [Math.floor(fr() * 8) / 8, 0, Math.round(w / 4) / 8, h / 28]), tints[6])); }
   const ft = tx.facade(2), farM = new THREE.MeshStandardMaterial({ map: ft.map, emissiveMap: ft.glow, emissive: '#fff', vertexColors: true }); nightMats.push({ m: farM, k: 1.1, day: 0 }); add(mergeGeometries(far)!, farM, 0, false);
-  const barrier = [box(-179.6, 179.6, 0, 0.18, -188, -187.6), box(179.4, 180, 0, 1.1, -188, 499), box(-179.8, 180, 0, 1.1, 498.4, 499), box(-180, -179.4, 0, 1.1, 179.4, 499), box(-518.6, -179.4, 0, 1.1, 179.4, 180), box(-518.6, -518, 0, 1.1, -180, 180), box(-518.6, -179.4, 0, 1.1, -180, -179.4), box(-180, -179.4, 0, 1.1, -188, -179.4)]; add(mergeGeometries(barrier)!, conc);
+  const barrier = [box(-179.6, 179.6, 0, 0.18, -188, -187.6), box(179.4, 180, 0, 1.1, -188, -179.4), box(179.4, 180, 0, 1.1, 179.4, 499), box(-179.8, 180, 0, 1.1, 498.4, 499), box(-180, -179.4, 0, 1.1, 179.4, 499), box(-518.6, -179.4, 0, 1.1, 179.4, 180), box(-518.6, -518, 0, 1.1, -180, 180), box(-518.6, -179.4, 0, 1.1, -180, -179.4), box(-180, -179.4, 0, 1.1, -188, -179.4)]; add(mergeGeometries(barrier)!, conc);
 
-  const landmarks = buildLandmarks({ add, box, quad, flat, std, glowMat, scaleBox, inst, tinted, lamps, nightMats, mats, group, zoneG, water: wet(std('#0c2a30', 0.12, 0.2), 2) }); add(scaleUv(flat(HUSSAIN_SAGAR.x0 - 60, HUSSAIN_SAGAR.x1 + 60, HUSSAIN_SAGAR.z0, HUSSAIN_SAGAR.z1, 0.02), 13), landmarks.water, 1, false);
+  const kit = { add, box, quad, flat, std, glowMat, scaleBox, inst, tinted, lamps, nightMats, mats, group, zoneG, water: wet(std('#0c2a30', 0.12, 0.2), 2) }, landmarks = buildLandmarks(kit), uppal = buildUppal(kit); add(scaleUv(flat(HUSSAIN_SAGAR.x0 - 60, HUSSAIN_SAGAR.x1 + 60, HUSSAIN_SAGAR.z0, HUSSAIN_SAGAR.z1, 0.02), 13), landmarks.water, 1, false);
 
   // ---- Archive ----
   const A = ARCHIVE; add(scaleBox(box(A.x - 16, A.x + 16, -0.5, 0, A.z - 18, A.z + 18)), std('#6b6458', 0.35, 0.2, { map: tx.stone() }), 1);
@@ -264,7 +265,7 @@ export function buildCity(): City {
     setLever(started, now, isOpen) { open.value = isOpen ? 1 : 0; pulse.value = started ? (now - started) / 3500 : -1; if (pulse.value > 2.1) pulse.value = -1; vaultM.color.set('#36e2d0').multiplyScalar(isOpen ? 2.5 : 0.3); },
     train: trainState,
     tick(t, now, eye) {
-      train.position.z = trainAt(now).z; Object.assign(trainState, trainAt(now)); landmarks.tick(t); if (eye) for (const Z of ZONES) zoneG[Z.id].visible = Math.hypot(Math.max(Z.x0 - eye.x, 0, eye.x - Z.x1), Math.max(Z.z0 - eye.z, 0, eye.z - Z.z1)) < 300;
+      train.position.z = trainAt(now).z; Object.assign(trainState, trainAt(now)); landmarks.tick(t); if (eye) uppal.visible = Math.hypot(Math.max(UPPAL.x0 - eye.x, 0), Math.max(Math.abs(eye.z) - 420, 0)) < 280 && eye.x < 900; if (eye) for (const Z of ZONES) zoneG[Z.id].visible = Math.hypot(Math.max(Z.x0 - eye.x, 0, eye.x - Z.x1), Math.max(Z.z0 - eye.z, 0, eye.z - Z.z1)) < 300;
       ticketMeshes.forEach((m, i) => { m.rotation.y = t * 1.4 + i; m.position.y = groundY(TICKETS[i].x, TICKETS[i].z) + 0.9 + Math.sin(t * 2 + i) * 0.08; });
       beacon.color.setRGB(Math.sin(t * 3) > 0 ? 4 : 0.3, 0.1, 0.05); sym.opacity = 0.7 + 0.3 * Math.sin(t * 2.2);
       if (Math.floor(t * 12) !== lastF) { lastF = Math.floor(t * 12); drawScreen(t); }

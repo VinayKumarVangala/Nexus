@@ -1,25 +1,34 @@
 // Prices, rewards and scoring. No case answers live here: those stay on the server.
 import type { QuestKind } from './quests.ts';
-export type VehicleKind = 'car' | 'bike' | 'auto';
+import { BOATS } from './world.ts';
+/** Boats belong to the lake. Nobody owns one. */
+export type VehicleKind = 'car' | 'bike' | 'auto' | 'boat';
 export const VEHICLES: Record<VehicleKind, { name: string; price: number; top: number; accel: number; turn: number; seats: number; radius: number }> = {
   car: { name: 'Car', price: 0, top: 31, accel: 13, turn: 2.0, seats: 4, radius: 1.25 },
   auto: { name: 'City Auto', price: 900, top: 21, accel: 10, turn: 2.7, seats: 3, radius: 1.0 },
   bike: { name: 'Bike', price: 0, top: 38, accel: 18, turn: 2.5, seats: 2, radius: 0.7 },
+  boat: { name: 'Boat', price: 0, top: 20, accel: 7, turn: 1.2, seats: 4, radius: 1.1 },
 };
-export type Style = { name: string; type: string; top: number; accel: number; turn: number; seats: number; grip: number; wet: number; tone: number };
-/** A call brings one of these at random. `grip` holds the road, `wet` is how much of it rain takes away, `tone` is engine pitch. */
+export const FOR_SALE: VehicleKind[] = ['car', 'auto', 'bike'];
+export type Style = { name: string; type: string; top: number; accel: number; turn: number; seats: number; grip: number; wet: number; tone: number; dirt: number };
+/** A call brings one of these at random. `grip` holds the road, `wet` is how much of it rain takes away, `tone` is engine pitch, `dirt` is how well it copes off the road. */
 export const STYLES: Record<VehicleKind, Style[]> = {
   car: [
-    { name: 'Aravalli 4x4', type: 'Off-roader', top: 30, accel: 14, turn: 2.15, seats: 4, grip: 1, wet: 0.1, tone: 0.84 },
-    { name: 'Golconda', type: 'SUV', top: 32, accel: 13, turn: 1.95, seats: 4, grip: 1.12, wet: 0.24, tone: 0.92 },
-    { name: 'Musi GT', type: 'Sports car', top: 37, accel: 17, turn: 2.2, seats: 2, grip: 1.05, wet: 0.36, tone: 1.18 },
+    { name: 'Aravalli 4x4', type: 'Off-roader', top: 30, accel: 14, turn: 2.15, seats: 4, grip: 1, wet: 0.1, tone: 0.84, dirt: 1 },
+    { name: 'Golconda', type: 'SUV', top: 32, accel: 13, turn: 1.95, seats: 4, grip: 1.12, wet: 0.24, tone: 0.92, dirt: 0.86 },
+    { name: 'Musi GT', type: 'Sports car', top: 37, accel: 17, turn: 2.2, seats: 2, grip: 1.05, wet: 0.36, tone: 1.18, dirt: 0.55 },
   ],
   bike: [
-    { name: 'Banjara 250', type: 'Off-road bike', top: 34, accel: 19, turn: 2.75, seats: 2, grip: 1, wet: 0.1, tone: 1.08 },
-    { name: 'Bijli 600R', type: 'Sports bike', top: 42, accel: 21, turn: 2.35, seats: 2, grip: 1.08, wet: 0.36, tone: 1.3 },
-    { name: 'Nampally 125', type: 'City bike', top: 33, accel: 16, turn: 2.8, seats: 2, grip: 1.05, wet: 0.28, tone: 0.95 },
+    { name: 'Banjara 250', type: 'Off-road bike', top: 34, accel: 19, turn: 2.75, seats: 2, grip: 1, wet: 0.1, tone: 1.08, dirt: 1 },
+    { name: 'Bijli 600R', type: 'Sports bike', top: 42, accel: 21, turn: 2.35, seats: 2, grip: 1.08, wet: 0.36, tone: 1.3, dirt: 0.55 },
+    { name: 'Nampally 125', type: 'City bike', top: 33, accel: 16, turn: 2.8, seats: 2, grip: 1.05, wet: 0.28, tone: 0.95, dirt: 0.74 },
   ],
-  auto: [{ name: 'City Auto', type: 'Auto', top: 21, accel: 10, turn: 2.7, seats: 3, grip: 1, wet: 0.32, tone: 1 }],
+  auto: [{ name: 'City Auto', type: 'Auto', top: 21, accel: 10, turn: 2.7, seats: 3, grip: 1, wet: 0.32, tone: 1, dirt: 0.6 }],
+  boat: BOATS.map((_, i) => [
+    { name: 'speedboat', type: 'Speedboat', top: 21, accel: 8, turn: 1.25, seats: 4, grip: 0.2, wet: 0, tone: 0.9, dirt: 1 },
+    { name: 'fishing boat', type: 'Fishing boat', top: 12, accel: 4.5, turn: 1.15, seats: 4, grip: 0.26, wet: 0, tone: 0.62, dirt: 1 },
+    { name: 'swan boat', type: 'Swan boat', top: 6.5, accel: 3, turn: 1.2, seats: 2, grip: 0.34, wet: 0, tone: 0, dirt: 1 },
+  ][i % 3]),
 };
 export const styleOf = (k: VehicleKind, s: number): Style => STYLES[k][s] ?? STYLES[k][0];
 /** Picks a style at random, never the one that came last time. */

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, ROOM_SIZE } from '../server/game.ts';
 import { Store } from '../server/store.ts';
-import { DROPS, POIS, TICKETS, TRIAL_GATES, LEVERS } from '../shared/world.ts';
+import { BOATS, DROPS, POIS, TICKETS, TRIAL_GATES, LEVERS } from '../shared/world.ts';
 import { CATEGORIES, repeatPay, shiftWord, totalScore, GARAGE_PRICE, STYLES, nextStyle } from '../shared/rules.ts';
 
 function setup() {
@@ -104,4 +104,16 @@ test('other players see the style, bad styles are ignored, and a two-seater take
 test('progress saved before everyone had a bike gains one, once', () => {
   const { store, add } = setup(), p = add('Old'); p.row.vehicles = [{ kind: 'car', paint: 'chilli', engine: 2, grip: 0 }]; store.save(p.row);
   const r = store.byCode(p.row.code)!; assert.deepEqual(r.vehicles.map(v => v.kind), ['car', 'bike']); assert.equal(r.vehicles[0].engine, 2); store.save(r); assert.equal(store.byCode(p.row.code)!.vehicles.length, 2);
+});
+
+test('one player per boat, taken from its mooring, kept on the lake, and left at the shore', () => {
+  const { game, add, tick } = setup(), a = add('Skipper'), b = add('Mate'), at = (x: number, z: number, more = {}) => ({ x, y: 0, z, r: 0, v: 0, k: 'boat', s: 3, on: '', ...more }), m = BOATS[3];
+  for (const p of [a, b]) { p.pose = { ...p.pose, x: m.x, z: -186 }; p.sentTo = null; } tick(2000);
+  assert.ok(game.move(a, at(m.x, m.z))); assert.equal(a.pose.k, 'boat'); assert.equal(a.pose.p, m.paint);
+  assert.equal(game.move(b, at(m.x, m.z)), false, 'already taken'); b.sentTo = null; b.pose = { ...b.pose, x: m.x, z: -186 }; assert.equal(game.move(b, at(BOATS[8].x, BOATS[8].z, { s: 8 })), false, 'too far from that boat'); b.sentTo = null; b.pose = { ...b.pose, x: m.x, z: -186 };
+  assert.equal(game.move(b, at(m.x, m.z, { s: 99 })), false); assert.equal(game.move(b, at(m.x, -230, { k: '', s: 0 })), false, 'nobody walks on water');
+  tick(500); assert.ok(game.move(b, at(m.x, m.z, { k: '', s: 0, on: a.row.id }))); for (let z = -200; z > -400; z -= 20) { tick(500); assert.ok(game.move(a, at(m.x, z))); assert.ok(game.move(b, at(m.x, z, { k: '', s: 0, on: a.row.id })), `passenger at ${z}`); }
+  assert.equal(game.move(a, at(m.x, -170)), false, 'boats stay on the lake'); a.sentTo = null;
+  tick(100); assert.ok(game.move(b, at(m.x, -186, { k: '', s: 0 })), 'a stranded passenger gets ashore'); tick(100); assert.ok(game.move(a, at(m.x, -186, { k: '', s: 0 }))); tick(100); assert.ok(game.move(b, at(m.x, m.z)), 'free again');
+  b.pose = { ...b.pose, ...POIS.rafiq }; assert.equal(game.act(b, 'buy', { what: 'vehicle', kind: 'boat' }).ok, false, 'boats are not for sale');
 });

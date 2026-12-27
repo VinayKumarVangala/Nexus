@@ -1,0 +1,69 @@
+// Uppal: hills, a dirt trail, boulders and the cricket stadium. Heights come from the shared map.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { STADIUM, TRAIL, TRAIL_HALF, UPPAL, UPPAL_ROAD, groundY, rough, trailDist } from '../../shared/world.ts';
+import type { Kit } from './landmarks.ts';
+import { ROCKS, TREES, rng } from './layout.ts';
+import * as tx from './textures.ts';
+
+type G = THREE.BufferGeometry;
+const merge = (l: G[]) => { const c = l.map(g => (g.index ? g.toNonIndexed() : g)); for (const g of c) for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); return mergeGeometries(c)!; };
+const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, Math.max(0, Math.min(1, t)));
+
+export function buildUppal(k: Kit): THREE.Group {
+  const group = new THREE.Group(); k.group.add(group); const { add, box, quad, std, glowMat, inst, lamps, nightMats } = k, r = rng(77);
+
+  // ---- Ground, coloured by what covers it ----
+  const soil = new THREE.Color('#a8623c'), dry = new THREE.Color('#9a8a4e'), green = new THREE.Color('#66743c'), path = new THREE.Color('#c08f5e'), stone = new THREE.Color('#8d8274');
+  const earth = tx.canvas(512, 512, c => { c.fillStyle = '#e6e2dc'; c.fillRect(0, 0, 512, 512); const q = rng(5); for (let i = 0; i < 9000; i++) { const v = 150 + q() * 105; c.fillStyle = `rgba(${v},${v * 0.97},${v * 0.92},.5)`; const s = 1 + q() * 4; c.fillRect(q() * 512, q() * 512, s, s); } }); earth.wrapS = earth.wrapT = THREE.RepeatWrapping;
+  const land = (x0: number, x1: number, z0: number, z1: number, step: number, drop: (x: number, z: number) => number, keep: (x: number, z: number) => boolean) => {
+    const nx = Math.round((x1 - x0) / step), nz = Math.round((z1 - z0) / step), pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * step, z = z0 + j * step, y = groundY(x, z); pos.push(x, y + drop(x, z), z); uv.push(x / 9, z / 9);
+      const slope = Math.hypot(groundY(x + 1, z) - y, groundY(x, z + 1) - y), patch = 0.5 + 0.5 * Math.sin(x * 0.07 + Math.sin(z * 0.05) * 2) * Math.cos(z * 0.06); let c = mix(mix(soil, dry, patch * 1.2), green, patch * 1.4 - 0.6 + y * 0.02); c = mix(c, stone, (slope - 0.4) * 3);
+      if (x < 545 && Math.abs(z) < 185) c = mix(path, c, (trailDist(x, z) - TRAIL_HALF + 1) / 2.4); if (rough(x, z) === 0 && x > 186) c = mix(c, dry, 0.5); c.toArray(col, col.length);
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (keep(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step)) { const a = j * (nx + 1) + i, b = a + nx + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  };
+  const groundM = new THREE.MeshStandardMaterial({ vertexColors: true, map: earth, roughness: 0.96 });
+  add(land(180, 540, -180, 180, 2, () => 0.035, () => true), groundM, 1, false, group);
+  const inside = (x: number, z: number, m: number) => x < 540 - m && Math.abs(z) < 180 - m; add(land(180, 780, -420, 420, 10, (x, z) => (inside(x, z, 0.5) ? -0.6 : x < 260 && Math.abs(z) > 180 ? -0.3 : 0), (x, z) => !inside(x, z, 6)), groundM, 1, false, group);
+
+  // ---- Uppal Road and its lights ----
+  const U = UPPAL_ROAD; add(k.flat(178, U.x1, U.z - U.w / 2, U.z + U.w / 2, 0.06), std('#4a4a4e', 0.9), 1, false, group); const marks: G[] = []; for (let x = 184; x < U.x1 - 4; x += 7) marks.push(k.flat(x, x + 3, U.z - 0.1, U.z + 0.1, 0.075)); add(merge(marks), std('#cfcabd', 0.75), 1, false, group);
+  add(k.flat(STADIUM.x - STADIUM.gate, STADIUM.x + STADIUM.gate, U.z + U.w / 2, STADIUM.z - 30, 0.058), std('#6d6a66', 0.9), 1, false, group);
+  const poles: G[] = [], heads: THREE.Matrix4[] = [], bulbs = new THREE.MeshBasicMaterial({ color: '#ffe0a0' }); nightMats.push({ m: bulbs, k: 2.4, day: 0.4 });
+  for (let x = 196; x < 330; x += 22) for (const s of [-1, 1]) { const z = U.z + s * 7.2; if (s > 0 && Math.abs(x - STADIUM.x) < 7) continue; poles.push(new THREE.CylinderGeometry(0.07, 0.11, 7, 6).translate(x, 3.5, z), box(x - 0.05, x + 0.05, 6.9, 7, Math.min(z, z - s * 2), Math.max(z, z - s * 2))); heads.push(new THREE.Matrix4().setPosition(x, 6.85, z - s * 2)); lamps.push({ x, y: 6.4, z: z - s * 2, color: '#ffb765', power: 120 }); }
+  inst(new THREE.BoxGeometry(0.7, 0.12, 0.7), bulbs, heads, 0, group).castShadow = false;
+
+  // ---- Boulders, trees and the edge fence ----
+  const m4 = (x: number, y: number, z: number, s: THREE.Vector3, ry: number, rx = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0)), s);
+  const ri = inst(new THREE.IcosahedronGeometry(1, 1), std('#ffffff', 0.95, 0, { flatShading: true }), ROCKS.map(q => m4(q.x, groundY(q.x, q.z) + q.r * 0.3, q.z, new THREE.Vector3(q.r * 1.12, q.r * (0.75 + r() * 0.35), q.r * 1.05), r() * 6, r() * 0.5)), 0, group); ROCKS.forEach((_, i) => ri.setColorAt(i, new THREE.Color(['#a08d78', '#8c8278', '#b39a7c'][i % 3])));
+  const trunk: G[] = [], leaf: THREE.Matrix4[] = [], tint: THREE.Color[] = []; for (const t of TREES) { const y = groundY(t.x, t.z), h = 2 + r() * 1.8; trunk.push(new THREE.CylinderGeometry(0.12, 0.24, h + 0.6, 6).translate(t.x, y + h / 2 - 0.3, t.z)); for (let i = 0; i < 6; i++) { const s = 0.8 + r() * 0.9; leaf.push(m4(t.x + (r() - 0.5) * 2.6, y + h + r() * 1.1, t.z + (r() - 0.5) * 2.6, new THREE.Vector3(s, s * 0.6, s), r() * 6)); tint.push(new THREE.Color(['#5d6e33', '#6f7a3a', '#4c6134'][Math.floor(r() * 3)])); } }
+  add(merge(trunk), std('#5a4630'), 0, true, group); const li = inst(new THREE.IcosahedronGeometry(1, 1), std('#ffffff', 0.95, 0, { flatShading: true }), leaf, 0, group); tint.forEach((c, i) => li.setColorAt(i, c));
+  const tufts: THREE.Matrix4[] = []; for (let i = 0; i < 1500; i++) { const x = 192 + r() * 345, z = -177 + r() * 354; if (rough(x, z) !== 2) continue; const s = 0.3 + r() * 0.5; tufts.push(m4(x, groundY(x, z) + s * 0.35, z, new THREE.Vector3(s, s, s), r() * 6)); } inst(new THREE.ConeGeometry(0.7, 1, 5, 1, true), new THREE.MeshStandardMaterial({ color: '#8c8445', side: THREE.DoubleSide, roughness: 1, flatShading: true }), tufts, 1, group).castShadow = false;
+  const post: THREE.Matrix4[] = []; for (let x = 184; x <= 540; x += 5) for (const z of [-179.8, 179.8]) post.push(new THREE.Matrix4().setPosition(x, groundY(x, z) + 0.6, z)); for (let z = -178; z <= 178; z += 5) post.push(new THREE.Matrix4().setPosition(539.8, groundY(539.8, z) + 0.6, z)); inst(new THREE.CylinderGeometry(0.08, 0.1, 1.3, 6), std('#6a4d30', 0.9), post, 0, group);
+  const wire: number[] = []; for (let i = 1; i < post.length; i++) { const a = new THREE.Vector3().setFromMatrixPosition(post[i - 1]), b = new THREE.Vector3().setFromMatrixPosition(post[i]); for (const [p, q] of [[a, b], ...(i > 1 ? [[new THREE.Vector3().setFromMatrixPosition(post[i - 2]), b]] : [])]) if (p.distanceTo(q) < 7) for (const y of [-0.1, 0.45]) wire.push(p.x, p.y + y, p.z, q.x, q.y + y, q.z); }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); group.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#3a3330' })));
+
+  // ---- Trailhead and arrows along the way ----
+  const wood = std('#6a4526', 0.85), sign = (text: string[], w: number, h: number, x: number, y: number, z: number, ry: number) => add(quad(w, h, x, y, z, ry), glowMat(tx.board(text, '#5a2d14', '#ffe9c0', 768, Math.round(768 * h / w)), 1.1, 0.85), 0, false, group);
+  for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.2, 0.26, 6, 8).translate(333, 3, 60 + s * 7), wood, 0, true, group); add(box(332.85, 333.15, 4.6, 6.2, 53, 67), wood, 0, true, group); sign(['UPPAL TRAILS'], 12, 1.4, 332.8, 5.4, 60, -Math.PI / 2); sign(['UPPAL ROAD'], 12, 1.4, 333.2, 5.4, 60, Math.PI / 2); lamps.push({ x: 331, y: 5, z: 60, color: '#ffc27a', power: 100 });
+  const arrow = new THREE.Shape(); arrow.moveTo(-0.9, -0.25); arrow.lineTo(0.3, -0.25); arrow.lineTo(0.3, -0.55); arrow.lineTo(1, 0); arrow.lineTo(0.3, 0.55); arrow.lineTo(0.3, 0.25); arrow.lineTo(-0.9, 0.25); arrow.closePath(); const arrows: THREE.Matrix4[] = [], stakes: THREE.Matrix4[] = [];
+  for (let i = 5; i < TRAIL.length - 3; i += 5) { const a = TRAIL[i], b = TRAIL[i + 1], t = Math.atan2(b.x - a.x, b.z - a.z), x = a.x + Math.cos(t) * 5.4, z = a.z - Math.sin(t) * 5.4, y = groundY(x, z); if (x > 536 || x < 200) continue; arrows.push(new THREE.Matrix4().makeRotationY(t - Math.PI / 2).setPosition(x, y + 1.5, z)); stakes.push(new THREE.Matrix4().setPosition(x, y + 0.7, z)); }
+  inst(new THREE.ExtrudeGeometry(arrow, { depth: 0.08, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: '#ffb545', emissive: '#ff9a2a', emissiveIntensity: 0.5 }), arrows, 0, group); inst(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 6), wood, stakes, 0, group);
+
+  // ---- The cricket stadium: two stands around the field, open to the north and south ----
+  const S = STADIUM, cut = 0.14, len = Math.PI - cut * 2, rows = 12, prof: THREE.Vector2[] = [new THREE.Vector2(S.inner, 0), new THREE.Vector2(S.inner, 1.4)]; for (let i = 0; i < rows; i++) prof.push(new THREE.Vector2(S.inner + 0.6 + i * 1.15, 1.4 + i * 0.75), new THREE.Vector2(S.inner + 0.6 + i * 1.15, 2.15 + i * 0.75)); prof.push(new THREE.Vector2(S.outer, 10.4), new THREE.Vector2(S.outer, 0));
+  const stand = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true, side: THREE.DoubleSide }), seats = ['#e8641c', '#1f5fa8', '#e9e4d6', '#1f5fa8'].map(c => new THREE.Color(c)), wall = new THREE.Color('#cfc6b4'), bowls: G[] = [];
+  for (const a of [cut, Math.PI + cut]) { const g = new THREE.LatheGeometry(prof, 40, a, len).toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3, d = Math.hypot(x, z), q = d < S.inner + 0.4 || d > S.outer - 1 ? wall : seats[Math.floor(((Math.atan2(x, z) + Math.PI) / (Math.PI * 2)) * 16) % 4]; for (let j = 0; j < 3; j++) q.toArray(col, (i + j) * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); bowls.push(g); }
+  const cap = new THREE.Shape(prof); for (const a of [cut, Math.PI - cut, Math.PI + cut, -cut]) bowls.push(k.tinted(new THREE.ShapeGeometry(cap).rotateY(a - Math.PI / 2).toNonIndexed(), wall)); add(merge(bowls).translate(S.x, 0, S.z), stand, 0, true, group);
+  const roof: G[] = [], ribs: G[] = []; for (const a of [cut + 0.1, Math.PI + cut + 0.1]) { roof.push(new THREE.LatheGeometry([new THREE.Vector2(S.inner + 6, 16.2), new THREE.Vector2(S.inner + 11, 17.4), new THREE.Vector2(S.outer + 1.5, 15.4)], 36, a, len - 0.2)); for (let i = 0; i <= 12; i++) { const t = a + ((len - 0.2) * i) / 12; ribs.push(new THREE.CylinderGeometry(0.16, 0.22, 15.6, 6).translate(S.x + Math.sin(t) * (S.outer + 0.2), 7.8, S.z + Math.cos(t) * (S.outer + 0.2))); } } add(merge(roof).translate(S.x, 0, S.z), std('#f1efe8', 0.6, 0, { side: THREE.DoubleSide }), 0, true, group); add(merge([...ribs, ...poles]), std('#4a5258', 0.5, 0.5), 0, true, group);
+  const field = tx.canvas(1024, 1024, c => { for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#3f7a34' : '#4a8a3c'; c.fillRect(i * 64, 0, 64, 1024); } c.fillStyle = '#c9ab74'; c.fillRect(488, 352, 48, 320); c.strokeStyle = '#fff'; c.lineWidth = 5; c.beginPath(); c.arc(512, 512, 460, 0, 7); c.stroke(); c.setLineDash([14, 14]); c.beginPath(); c.arc(512, 512, 250, 0, 7); c.stroke(); c.setLineDash([]); for (const y of [372, 652]) { c.beginPath(); c.moveTo(482, y); c.lineTo(542, y); c.stroke(); } });
+  add(new THREE.CircleGeometry(S.inner, 48).rotateX(-Math.PI / 2).translate(S.x, 0.065, S.z), std('#ffffff', 0.95, 0, { map: field }), 1, false, group); const stumps: G[] = []; for (const z of [-9.5, 9.5]) for (const x of [-0.12, 0, 0.12]) stumps.push(new THREE.CylinderGeometry(0.02, 0.02, 0.75, 5).translate(S.x + x, 0.4, S.z + z)); add(merge(stumps), std('#e8d9a8'), 0, false, group);
+  const mast: G[] = [], panel: G[] = []; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = S.x + a * 36.5, z = S.z + b * 36.5, t = Math.atan2(-a, -b); mast.push(new THREE.CylinderGeometry(0.35, 0.8, 34, 8).translate(x, 17, z)); const p = new THREE.BoxGeometry(7, 4.6, 0.4).rotateX(0.35).rotateY(t).translate(x, 35, z); mast.push(p); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) panel.push(new THREE.CircleGeometry(0.62, 10).translate((i - 1.5) * 1.6, (j - 1) * 1.4, 0.24).rotateX(0.35).rotateY(t).translate(x, 35, z)); lamps.push({ x: S.x + a * 15, y: 13, z: S.z + b * 15, color: '#eaf4ff', power: 260 }); }
+  add(merge(mast), std('#8b949a', 0.5, 0.5), 0, true, group); const flood = new THREE.MeshBasicMaterial({ color: '#f4faff' }); nightMats.push({ m: flood, k: 4, day: 0.7 }); add(merge(panel), flood, 0, false, group);
+  for (const s of [-1, 1]) { add(box(S.x - 7, S.x + 7, 6.6, 9.2, S.z + s * (S.outer + 0.6) - 0.3, S.z + s * (S.outer + 0.6) + 0.3), std('#1f3f6a', 0.6), 0, true, group); add(quad(13, 2.2, S.x, 7.9, S.z + s * (S.outer + 0.95), s > 0 ? 0 : Math.PI), glowMat(tx.board(['UPPAL STADIUM'], '#1f3f6a', '#fff4dc', 1024, 176), 1.5, 0.9), 0, false, group); for (const x of [-6.4, 6.4]) add(new THREE.CylinderGeometry(0.4, 0.5, 6.6, 8).translate(S.x + x, 3.3, S.z + s * (S.outer + 0.6)), std('#cfc6b4'), 0, true, group); }
+  return group;
+}

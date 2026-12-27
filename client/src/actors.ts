@@ -47,8 +47,15 @@ export class Person {
   private last: Gesture = 'talk';
 }
 
+let foamMap: THREE.Texture | null = null;
+/** Soft white water: two spreading waves and churned water between them. */
+function foam() {
+  if (foamMap) return foamMap; const c = document.createElement('canvas'); c.width = 128; c.height = 160; const x = c.getContext('2d')!, dot = (px: number, py: number, r: number, a: number) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); };
+  for (let i = 0; i < 90; i++) { const k = i / 90, y = 152 - k * 140, fade = (1 - k) ** 1.4; for (const s of [-1, 1]) dot(64 + s * (9 + k * 42) + Math.sin(i * 2.4) * 2, y, 5 + k * 6, 0.5 * fade); if (k < 0.65) dot(64 + Math.sin(i * 5.1) * 8, y, 7 + Math.sin(i * 3.3) * 3, 0.3 * (1 - k / 0.65)); }
+  return (foamMap = new THREE.CanvasTexture(c));
+}
 export class VehicleModel {
-  root = new THREE.Group(); private tilt = new THREE.Group(); private wheels: { o: THREE.Group; front: boolean; r: number }[] = []; private paint = mat('#fff', 0.28, 0.35); private tail = glow('#ff2413', 1.4); kind: VehicleKind; style: number; seats: THREE.Vector3[]; private lean = 0; private pitch = 0;
+  root = new THREE.Group(); private tilt = new THREE.Group(); private wheels: { o: THREE.Group; front: boolean; r: number }[] = []; private paint = mat('#fff', 0.28, 0.35); private tail = glow('#ff2413', 1.4); kind: VehicleKind; style: number; seats: THREE.Vector3[]; private lean = 0; private pitch = 0; private wake: THREE.Mesh | null = null;
   /** Without a style it is one of the older vehicles that make up the traffic. */
   constructor(kind: VehicleKind, paint: string, style = -1) {
     this.kind = kind; this.style = style; this.root.add(this.tilt); const rubber = mat('#121214', 0.9), chrome = mat('#cfd4d8', 0.18, 0.95), glass = new THREE.MeshStandardMaterial({ color: '#0d1519', roughness: 0.06, metalness: 0.6, transparent: true, opacity: 0.62 }), dark = mat('#17181b', 0.7), front = glow('#fff0cf', 5), T = this.tilt;
@@ -74,12 +81,22 @@ export class VehicleModel {
       const fr = mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 8), dark, T, 0, 0.68, -0.05); fr.rotation.x = Math.PI / 2 - 0.12; const hb = mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.74, 8), chrome, T, 0, 1.07, 0.46); hb.rotation.z = Math.PI / 2; const hl = mesh(new THREE.SphereGeometry(0.115, 14, 10), chrome, T, 0, 0.93, 0.62); hl.scale.z = 0.8; mesh(new THREE.CircleGeometry(0.09, 16), front, T, 0, 0.93, 0.72); for (const [z, a] of [[0.8, 0.3], [-0.72, -0.2]]) { const g = mesh(new THREE.TorusGeometry(0.37, 0.055, 6, 18, 2), this.paint, T, 0, 0.34, z); g.rotation.set(0, Math.PI / 2, 0); g.rotateZ(0.57 + a); }
       mesh(new THREE.BoxGeometry(0.13, 0.07, 0.04), this.tail, T, 0, 0.72, -1.06); wheel(0, 0.8, 0.33, 0.12, true); wheel(0, -0.72, 0.33, 0.13, false); this.seats = [[0, 0.42, -0.2], [0, 0.46, -0.62]].map(a => new THREE.Vector3(...a as [number, number, number]));
     }
+    if (kind === 'boat') { // white water behind, stronger with speed
+      const g = new THREE.PlaneGeometry(9, 11).rotateX(-Math.PI / 2).translate(0, 0, -7.2); this.wake = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#eefafc', map: foam(), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); this.wake.position.y = 0.08; this.wake.rotation.order = 'ZXY'; this.wake.layers.set(1); this.root.add(this.wake);
+    }
     T.traverse(o => { if (o instanceof THREE.Mesh && (o.material === glass || o.material instanceof THREE.MeshBasicMaterial)) o.castShadow = false; });
   }
   setPaint(id: string) { const c = this.paint.color.set(paintHex(id)), l = c.r * 0.21 + c.g * 0.72 + c.b * 0.07; if (l > 0.45) c.multiplyScalar(0.45 / l); /* pale paint would glare in full sun */ this.paint.metalness = id === 'silver-nitrate' ? 0.95 : 0.35; this.paint.roughness = id === 'silver-nitrate' ? 0.14 : 0.28; }
   animate(dt: number, speed: number, steer: number, brake: boolean) {
     for (const w of this.wheels) { (w.o.children[0] as THREE.Group).rotation.x += (speed / w.r) * dt; if (w.front) w.o.rotation.y = steer * 0.45; }
-    const s = Math.min(1, Math.abs(speed) / 14); this.lean += ((this.kind === 'bike' ? -0.5 : 0.055) * steer * s - this.lean) * Math.min(1, dt * 7); this.pitch += ((brake ? 0.035 : 0) - this.pitch) * Math.min(1, dt * 6); this.tilt.rotation.set(this.pitch, 0, this.lean); if (this.kind === 'bike') for (const w of this.wheels) w.o.rotation.z = this.lean; this.tail.color.set('#ff2413').multiplyScalar(brake ? 5 : 1.5);
+    const s = Math.min(1, Math.abs(speed) / 14); this.lean += ((this.kind === 'bike' ? -0.5 : this.kind === 'boat' ? -0.16 : 0.055) * steer * s - this.lean) * Math.min(1, dt * 7); this.pitch += ((brake ? 0.035 : 0) - this.pitch) * Math.min(1, dt * 6); this.tilt.rotation.set(this.pitch, 0, this.lean); if (this.kind === 'bike') for (const w of this.wheels) w.o.rotation.z = this.lean; this.tail.color.set('#ff2413').multiplyScalar(brake ? 5 : 1.5);
+  }
+  /** Puts the vehicle on the ground at an angle that follows the slope, or lets it bob on the water. */
+  place(x: number, y: number, z: number, r: number, dt: number, t: number, speed: number) {
+    const e = this.root.rotation, k = Math.min(1, dt * 9); let px = e.x, pz = e.z;
+    if (this.kind === 'boat') { const s = Math.abs(speed); y = Math.sin(t * 0.9 + this.style) * 0.05 + 0.02; px = -Math.min(0.11, s * 0.007) + Math.sin(t * 0.8 + this.style * 2) * 0.014; pz = Math.sin(t * 0.7 + this.style * 2) * 0.03; if (this.wake) { (this.wake.material as THREE.MeshBasicMaterial).opacity = Math.min(0.75, s * 0.06); this.wake.visible = s > 0.6; this.wake.scale.z = 0.4 + Math.min(1, s / 14); } }
+    else if (y - groundY(x, z) < 0.3) { const f = Math.sin(r), c = Math.cos(r), a = 1.3, b = 0.8; px = -Math.atan2(groundY(x + f * a, z + c * a) - groundY(x - f * a, z - c * a), a * 2); pz = this.kind === 'bike' ? 0 : Math.atan2(groundY(x + c * b, z - f * b) - groundY(x - c * b, z + f * b), b * 2); }
+    this.root.position.set(x, y, z); e.set(e.x + (px - e.x) * k, r, e.z + (pz - e.z) * k, 'YXZ'); if (this.wake) this.wake.rotation.set(-e.x, 0, -e.z);
   }
   get leaning() { return this.tilt.rotation.z; }
 }

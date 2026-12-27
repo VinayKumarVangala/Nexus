@@ -17,7 +17,8 @@ export const STEPWELL = { x: -126, z: -112, outer: 16, inner: 6, depth: 8 };
 export const CLOCK = { x: -40, z: -92, h: 40 };
 export const TANK = { x: -122, z: -18, h: 27 };
 /** The archive is its own space, far from the city, reached by a fade. */
-export const ARCHIVE = { x: 600, z: 0 };
+export const ARCHIVE = { x: 1200, z: 0 };
+export const inArchive = (x: number) => x > 1100;
 
 export const SPAWN = { x: 12, z: -26 };
 export const STEPWELL_DOOR = { x: STEPWELL.x, z: STEPWELL.z - 3.4 };
@@ -53,6 +54,7 @@ export const DROPS: (Vec2 & { name: string })[] = [
   { x: 40, z: -68, name: 'Station Front' }, { x: 77, z: -10, name: 'Charminar Radio Repair' },
   { x: -40, z: 68, name: 'Night Pharmacy' }, { x: 160, z: 130, name: 'Ring Road Godown' },
   { x: -160, z: -40, name: 'West Gate Stores' }, { x: 130, z: -160, name: 'Exchange Colony' },
+  { x: 262, z: 65, name: 'Stadium Gate' }, { x: 326, z: 50, name: 'Uppal Trailhead' },
 ];
 
 export const TRIAL_GATES: Vec2[] = [
@@ -72,10 +74,10 @@ export const TICKETS: (Vec2 & { film: string; note: string })[] = [
   { x: -160.6, z: 157, film: 'Prema.exe', note: 'Printed with tomorrow\'s date.' },
   { x: 77, z: 156, film: 'Bangaru Bullet', note: 'There is a phone number. It rings underground.' },
   { x: 15, z: -52.2, film: 'Chai Before War', note: 'Tea stain in the shape of a map.' },
-  { x: 600, z: 11, film: 'Directorate Nine', note: 'No theatre name. No price. Seat 9.' },
+  { x: ARCHIVE.x, z: 11, film: 'Directorate Nine', note: 'No theatre name. No price. Seat 9.' },
 ];
 
-export type LandmarkId = 'clock' | 'tank' | 'theatre' | 'stepwell' | 'metro' | 'charminar' | 'cyber' | 'thub' | 'buddha' | 'bridge' | 'golconda' | 'chowmahalla';
+export type LandmarkId = 'clock' | 'tank' | 'theatre' | 'stepwell' | 'metro' | 'charminar' | 'cyber' | 'thub' | 'buddha' | 'bridge' | 'golconda' | 'chowmahalla' | 'stadium';
 export const LANDMARKS: Record<LandmarkId, { x: number; y: number; z: number; name: string; max: number }> = {
   clock: { x: CLOCK.x, y: 32, z: CLOCK.z, name: 'Nizam Clock Tower', max: 120 },
   tank: { x: TANK.x, y: 24, z: TANK.z, name: 'The Old Water Tank', max: 110 },
@@ -89,12 +91,46 @@ export const LANDMARKS: Record<LandmarkId, { x: number; y: number; z: number; na
   bridge: { x: -225, y: 24, z: 0, name: 'Durgam Cheruvu Cable Bridge', max: 110 },
   golconda: { x: 119, y: 16, z: 442, name: 'Golconda Fort', max: 110 },
   chowmahalla: { x: -119, y: 6, z: 452, name: 'Chowmahalla Palace', max: 80 },
+  stadium: { x: 262, y: 12, z: 118, name: 'Uppal Cricket Stadium', max: 130 },
 };
 
 export const dist = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** Height of the ground, including the stepwell pit. */
+// ---- Uppal: open country east of the Ring Road, with hills, trails and the cricket stadium ----
+export const UPPAL: Rect = { x0: 179, x1: 539, z0: -179, z1: 179 };
+export const UPPAL_ROAD = { x0: 170, x1: 330, z: 60, w: 12 };
+export const STADIUM = { x: 262, z: 118, inner: 33, outer: 49, gate: 4.6 };
+/** The trail, rounded off from a few corner points. It starts where the road ends and comes back to the Ring Road. */
+export const TRAIL: Vec2[] = (() => {
+  let p: Vec2[] = [[326, 60], [385, 34], [440, 75], [470, 140], [522, 130], [515, 40], [470, -10], [518, -80], [490, -155], [420, -140], [385, -85], [425, -30], [360, 0], [310, -50], [320, -130], [250, -150], [225, -80], [176, -60]].map(([x, z]) => ({ x, z }));
+  for (let k = 0; k < 3; k++) p = [p[0], ...p.slice(1).flatMap((b, i) => [{ x: p[i].x * 0.75 + b.x * 0.25, z: p[i].z * 0.75 + b.z * 0.25 }, { x: p[i].x * 0.25 + b.x * 0.75, z: p[i].z * 0.25 + b.z * 0.75 }]), p[p.length - 1]];
+  return p;
+})();
+export const TRAIL_HALF = 4;
+export function trailDist(x: number, z: number): number {
+  let d = 1e9;
+  for (let i = 1; i < TRAIL.length; i++) { const a = TRAIL[i - 1], b = TRAIL[i], ex = b.x - a.x, ez = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez || 1))); d = Math.min(d, Math.hypot(a.x + ex * t - x, a.z + ez * t - z)); }
+  return d;
+}
+const roadDist = (x: number, z: number) => Math.hypot(Math.max(0, x - UPPAL_ROAD.x1), z - UPPAL_ROAD.z), ease = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
+/** What is under the wheels: 0 is paved, 1 is the trail, 2 is open country. */
+export function rough(x: number, z: number): 0 | 1 | 2 {
+  if (x < 181 || x > UPPAL.x1 || Math.abs(z) > 180 || roadDist(x, z) < 7 || Math.hypot(x - STADIUM.x, z - STADIUM.z) < 54) return 0;
+  return trailDist(x, z) < TRAIL_HALF ? 1 : 2;
+}
+/** Humps on the trail, sharp enough to throw a fast car into the air. */
+export const HUMPS: Vec2[] = [28, 50, 72, 92, 112].map(i => TRAIL[i]);
+function hills(x: number, z: number): number {
+  const flat = ease((x - 190) / 55) * ease((roadDist(x, z) - 8) / 42) * ease((Math.hypot(x - STADIUM.x, z - STADIUM.z) - 55) / 42);
+  let h = flat * (6 + 4.2 * Math.sin(x * 0.041 + 0.8) * Math.cos(z * 0.037 - 0.4) + 3 * Math.sin(x * 0.019 - z * 0.027 + 1.7) + 1.1 * Math.sin(x * 0.083 + z * 0.061) + 0.28 * Math.sin(x * 0.3 + Math.sin(z * 0.11) * 2) * Math.sin(z * 0.27));
+  for (const p of HUMPS) { const d = Math.hypot(x - p.x, z - p.z); if (d < 8) h += 0.75 * (1 + Math.cos((Math.PI * d) / 8)); }
+  // Beyond the edge the land climbs, which closes off the view
+  const out = Math.hypot(Math.max(0, x - UPPAL.x1), Math.max(0, Math.abs(z) - 179)); return Math.max(0, h) + (out > 0 ? 24 * ease(out / 80) * ease((x - 200) / 70) * (0.8 + 0.2 * Math.sin(x * 0.05 + z * 0.043)) : 0);
+}
+
+/** Height of the ground, including the stepwell pit and the hills of Uppal. */
 export function groundY(x: number, z: number): number {
+  if (x > 179) return x < 800 ? hills(x, z) : 0;
   const d = Math.max(Math.abs(x - STEPWELL.x), Math.abs(z - STEPWELL.z));
   if (d >= STEPWELL.outer) return 0;
   if (d <= STEPWELL.inner) return -STEPWELL.depth;
@@ -125,7 +161,7 @@ export const BRIDGE = { x0: -272, x1: -178, half: 6 };
 export const LAKES: Rect[] = [{ x0: -268, x1: -182, z0: -50, z1: -9 }, { x0: -268, x1: -182, z0: 9, z1: 50 }];
 export const HUSSAIN_SAGAR: Rect = { x0: -178, x1: 178, z0: -420, z1: -188 };
 /** Where a player may stand. Anything else is out of bounds. */
-export const LAND: Rect[] = [{ x0: -517, x1: 179, z0: -179, z1: 179 }, { x0: -179, x1: 179, z0: -187, z1: 498 }, { x0: 583, x1: 617, z0: -19, z1: 19 }];
+export const LAND: Rect[] = [{ x0: -517, x1: UPPAL.x1, z0: -179, z1: 179 }, { x0: -179, x1: 179, z0: -187, z1: 498 }, { x0: ARCHIVE.x - 17, x1: ARCHIVE.x + 17, z0: -19, z1: 19 }];
 export const onLand = (x: number, z: number, m = 0) => LAND.some(r => x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m);
 export function clampLand(p: Vec2): boolean {
   if (onLand(p.x, p.z)) return false;
@@ -133,9 +169,19 @@ export function clampLand(p: Vec2): boolean {
   for (const r of LAND) { const x = Math.max(r.x0, Math.min(r.x1, p.x)), z = Math.max(r.z0, Math.min(r.z1, p.z)), d = Math.hypot(x - p.x, z - p.z); if (d < best) { best = d; bx = x; bz = z; } }
   p.x = bx; p.z = bz; return true;
 }
+/** Where boats may go on Hussain Sagar, and the rock they must go around. */
+export const WATER: Rect = { x0: -190, x1: 190, z0: -416, z1: -190 };
+export const ROCK = { x: 0, z: -243, r: 17 };
+export const onWater = (x: number, z: number, m = 0) => x >= WATER.x0 - m && x <= WATER.x1 + m && z >= WATER.z0 - m && z <= WATER.z1 + m;
+/** Boats tied up along the promenade. A boat drifts back to its place when nobody is in it. */
+export const BOATS: (Vec2 & { paint: string })[] = [[-158, 'chilli'], [-122, 'peacock'], [-88, 'cream'], [-52, 'marigold'], [-14, 'indigo'], [24, 'cream'], [66, 'peacock'], [108, 'chilli'], [150, 'cream']].map(([x, paint]) => ({ x: x as number, z: -191, paint: paint as string }));
+/** You can step out this far from the promenade. */
+export const SHORE = -198;
 export function placeName(x: number, z: number): string {
-  if (x > 400) return 'The Archive';
+  if (inArchive(x)) return 'The Archive';
   const near = (a: Vec2, r: number) => Math.hypot(a.x - x, a.z - z) < r;
+  if (z < -188) return 'Hussain Sagar';
+  if (x > 179) return near(STADIUM, 56) ? 'Uppal Cricket Stadium' : roadDist(x, z) < 12 ? 'Uppal Road' : 'Uppal Trails';
   if (z < -178) return 'Hussain Sagar Promenade';
   if (x < -178) return Math.abs(z) < 8 && x > -274 ? 'Durgam Cheruvu Cable Bridge' : x > -274 && Math.abs(z) < 54 ? 'Durgam Cheruvu' : near(LANDMARKS.cyber, 58) ? 'Cyber Towers' : near(LANDMARKS.thub, 52) ? 'T-Hub' : 'HITEC City';
   if (z > 178) return near(LANDMARKS.charminar, 36) ? 'Charminar' : Math.abs(x) < 66 && z > 274 && z < 386 ? 'Laad Bazaar' : x > 74 && z > 394 ? 'Golconda Fort' : x < -74 && z > 394 ? 'Chowmahalla Palace' : 'Old City';
@@ -149,7 +195,7 @@ export function placeName(x: number, z: number): string {
 }
 
 // ---- The people you can meet ----
-export type NpcId = 'salma' | 'rafiq' | 'clerk' | 'venkat' | 'zubeida' | 'yadgiri' | 'farhan' | 'latha' | 'nikhil' | 'basheer' | 'ananya' | 'imran' | 'lakshmi' | 'meera' | 'gopal' | 'suresh';
+export type NpcId = 'salma' | 'rafiq' | 'clerk' | 'venkat' | 'zubeida' | 'yadgiri' | 'farhan' | 'latha' | 'nikhil' | 'basheer' | 'ananya' | 'imran' | 'lakshmi' | 'meera' | 'gopal' | 'suresh' | 'bhaskar';
 export type Npc = Vec2 & { id: NpcId; name: string; job: string; r: number; coat: string; apron?: string; seed: number; pitch: number };
 export const NPCS: Npc[] = [
   { id: 'salma', name: 'Salma', job: 'Irani cafe owner', x: 15.2, z: -39, r: -1.6, coat: '#8a2b4a', apron: '#e8dcc0', seed: 5, pitch: 1.1 },
@@ -168,5 +214,6 @@ export const NPCS: Npc[] = [
   { id: 'meera', name: 'Meera', job: 'Traveller', x: 17, z: 352, r: -2.6, coat: '#d98a16', seed: 43, pitch: 1.25 },
   { id: 'gopal', name: 'Gopal', job: 'Boatman', x: -26, z: -183, r: 0.1, coat: '#4a6b7a', seed: 45, pitch: 0.7 },
   { id: 'suresh', name: 'Suresh', job: 'Security guard', x: -303, z: -9, r: 1.5, coat: '#3a4a6a', seed: 47, pitch: 0.8 },
+  { id: 'bhaskar', name: 'Bhaskar', job: 'Trail guide', x: 336, z: 51, r: -1.2, coat: '#7a5a2a', seed: 49, pitch: 0.85 },
 ];
 export const npc = (id: NpcId) => NPCS.find(n => n.id === id)!;

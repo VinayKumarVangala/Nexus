@@ -2,7 +2,7 @@
 
 # NEXUS: Beyond the Unknown
 
-A multiplayer 3D mystery game set in a compact Hyderabad: Charminar, Laad Bazaar, Golconda Fort, Chowmahalla Palace, Hussain Sagar with its Buddha, the Durgam Cheruvu cable bridge, Cyber Towers and T-Hub. Distances are shortened and the models are simplified. The people and the story are invented. It runs in the browser.
+A multiplayer 3D mystery game set in a compact Hyderabad: Charminar, Laad Bazaar, Golconda Fort, Chowmahalla Palace, Hussain Sagar with its Buddha, the Durgam Cheruvu cable bridge, Cyber Towers, T-Hub and the hills and cricket stadium of Uppal. Distances are shortened and the models are simplified. The people and the story are invented. It runs in the browser.
 
 ## Start a match (Windows)
 
@@ -36,6 +36,10 @@ Needs Node 24 or newer. The first time only, run `npm install`. Then use `npm st
 | O | Operation board: tasks, riddles, contribution | G | First person on foot |
 
 X drops a parcel or abandons a race.
+
+**Off the road:** Uppal Road leads east from the Ring Road to the stadium and a dirt trail over the hills. Orange arrows mark the way and some humps are high enough to jump. Off-road cars and bikes cope best there.
+
+**Boats:** nine are tied up along the Hussain Sagar promenade. Stand by one and press F. Come back to the promenade to get out, and the boat returns to its place.
 
 **Cars and bikes:** everyone has both. Each call brings one of three at random: an off-roader, an SUV or a sports car, or an off-road, sports or city bike. The sports ones are fastest, and the off-road ones hold the road best in rain. Paint and tuning apply to all three.
 
@@ -91,7 +95,8 @@ With Docker, hosting needs the private host link from the start window. Without 
 - `shared/quests.ts` the side jobs: how each puzzle is made and checked
 - `shared/operation.ts`, `server/operation.ts`, `server/terminals.ts` the operation, host tools and terminal puzzles
 - `client/src/term.ts` first-person terminals, `ops.ts` their models, `opui.ts` board and endings, `host.ts` the control room
-- `client/src/vehicles.ts` the shapes of the cars and bikes; their speed and grip are in `shared/rules.ts`
+- `client/src/uppal.ts` the hills, trail and stadium of Uppal; their heights are in `shared/world.ts`, so collisions, driving and drawing agree
+- `client/src/vehicles.ts` the shapes of the cars, bikes and boats; their speed and grip are in `shared/rules.ts`
 - `client/src/pad.ts` the phone controller, `input.ts` what phones and gamepads do in the game, `match.ts` starting and ending, `summary.ts` the picture
 - `server/saves.ts` save files, `tools/` the launcher and release tools
 - `data/` saved players and operations. Delete it to start over
