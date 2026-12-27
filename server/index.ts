@@ -40,7 +40,7 @@ function endMatch(keep: boolean) {
 function matchCommand(a: any) {
   if (a.do === 'end') { if (!match.open) return { ok: false, msg: 'No match is running.' }; endMatch(a.keep !== false); return { ok: true, msg: a.keep !== false ? 'Match ended. Progress is saved.' : 'Match ended. Nothing was saved.' }; }
   if (match.open) return { ok: false, msg: 'End the current match first.' };
-  if (a.do === 'new') { wipe(store); game.op.forget(); }
+  if (a.do === 'new') { wipe(store); game.op.forget(); game.op.setRules(a.rules); }
   setOpen(true); return { ok: true, msg: a.do === 'new' ? 'A new match has started' : 'The match goes on' };
 }
 /** The host's save file: GET downloads it, POST loads one. The custom header keeps other web sites out. */

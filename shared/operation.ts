@@ -24,6 +24,20 @@ export const STORM = { x: -28, z: -84, core: 8, r: 28, power: 5, need: 60 };
 export const FINALE = { x: 0, z: -184, r: 22, face: 0 };
 export const NEED = { main: 0.7, side: 0.6 }, SIDE_TOTAL = 24;
 export const MAIN_NEED = Math.ceil(TASKS.length * NEED.main - 1e-9), SIDE_NEED = Math.ceil(SIDE_TOTAL * NEED.side - 1e-9);
+// ---- What the host can choose for a match ----
+export type Rules = { length: 'short' | 'normal' | 'long'; difficulty: 'easy' | 'normal' | 'hard'; crews: boolean };
+export const RULES: Rules = { length: 'normal', difficulty: 'normal', crews: false };
+export const LENGTHS: Record<Rules['length'], { main: number; side: number; name: string }> = { short: { main: 0.5, side: 0.3, name: 'Short' }, normal: { ...NEED, name: 'Normal' }, long: { main: 0.9, side: 0.8, name: 'Long' } };
+/** levels: which of the three puzzle levels each part of a task uses. hint: share of a part's points that one hint costs. */
+export const DIFFICULTY: Record<Rules['difficulty'], { name: string; levels: [number, number, number]; last: number; lock: number; drain: number; hint: number }> = {
+  easy: { name: 'Easy', levels: [0, 0, 1], last: 0, lock: 3000, drain: 0.6, hint: 0 }, normal: { name: 'Normal', levels: [0, 1, 2], last: 1, lock: 5000, drain: 1, hint: 0.25 }, hard: { name: 'Hard', levels: [1, 2, 2], last: 2, lock: 10_000, drain: 1.4, hint: 0.4 },
+};
+export const HINTS = 2;
+export const CREWS = [{ name: 'Charminar crew', colour: '#f4a62a' }, { name: 'Golconda crew', colour: '#2fd0bc' }];
+export const needs = (r: Rules) => ({ main: Math.ceil(TASKS.length * LENGTHS[r.length].main - 1e-9), side: Math.ceil(SIDE_TOTAL * LENGTHS[r.length].side - 1e-9) });
+export const cleanRules = (r: any): Rules => ({ length: Object.hasOwn(LENGTHS, String(r?.length)) ? r.length : 'normal', difficulty: Object.hasOwn(DIFFICULTY, String(r?.difficulty)) ? r.difficulty : 'normal', crews: r?.crews === true });
+/** Contribution per member of each crew, so that an extra player is no advantage. */
+export const crewScores = (shares: Pick<Share, 'crew' | 'total'>[]) => CREWS.map((_, c) => { const l = shares.filter(s => s.crew === c); return l.length ? Math.round(l.reduce((n, s) => n + s.total, 0) / l.length) : 0; });
 export const POINTS = { step: [60, 90, 140], side: [40, 70, 120], first: 60, later: 25, pads: 80, cell: 50, storm: 2, part: 100 };
 
 const p47 = PILLARS.find(p => p.no === 47)!;
@@ -39,7 +53,7 @@ export const FRAGMENTS: (Vec2 & { riddle: string; name: string })[] = [
   { x: -119, z: 437.5, name: 'The palace fountain', riddle: 'Thirteen arches look at themselves in me. Come from the garden side, not the palace side.' },
 ];
 /** Three riddles at the start, and one more for each finished task. */
-export const riddlesOpen = (done: number) => Math.min(FRAGMENTS.length, 3 + done);
+export const riddlesOpen = (done: number, need: number) => Math.min(FRAGMENTS.length, 3 + done + Math.max(0, 6 - need));
 
 export type EndingId = 'table' | 'open' | 'quiet' | 'chair';
 export type Vote = 'open' | 'close' | 'keep';
@@ -70,9 +84,9 @@ export function platform(v: Extract<TermView, { kind: 'signals' }>, start: numbe
 
 // ---- What travels ----
 export type Zone = Vec2 & { id: number; r: number; power: number; storm?: boolean };
-export type Share = { id: string; name: string; coat: string; main: number; side: number; found: number; team: number; total: number; online: boolean };
+export type Share = { id: string; name: string; coat: string; main: number; side: number; found: number; team: number; total: number; online: boolean; crew: number | null };
 export type OpView = {
-  no: number; steps: Partial<Record<TaskId, number>>; side: string[]; frags: { i: number; by: string }[]; mine: number[]; shares: Share[]; zones: Zone[];
+  rules: Rules; need: { main: number; side: number }; no: number; steps: Partial<Record<TaskId, number>>; side: string[]; frags: { i: number; by: string }[]; mine: number[]; shares: Share[]; zones: Zone[];
   cells: (string | 'here' | 'in')[]; pads: boolean[]; padsNeed: number; hold: number; charge: number;
   finale: { phase: 'locked' | 'gather' | 'parts' | 'vote' | 'done'; here: string[]; missing: string[]; ready: string[]; left: number; voted: number; tuned: boolean };
   ending: EndingId | null; endingBy: string; awards: { title: string; name: string }[]; sky: { hour: number | null; rain: number | null };
