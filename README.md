@@ -1,0 +1,77 @@
+# NEXUS: Beyond the Unknown
+
+A multiplayer 3D mystery game set in a compact Hyderabad: Charminar, Laad Bazaar, Golconda Fort, Chowmahalla Palace, Hussain Sagar with its Buddha, the Durgam Cheruvu cable bridge, Cyber Towers and T-Hub. Distances are shortened and the models are simplified. The people and the story are invented. It runs in the browser.
+
+## Play
+
+Needs Node 24 or newer. The first time only, run `npm install`. Then:
+
+```powershell
+npm start
+```
+
+Open http://localhost:4173 in Chrome or Edge.
+
+**With friends on the same Wi-Fi:** run `npm run host` instead. It prints an address for them to open. Everyone who types the same room name meets in the same city. If Windows asks, allow Node on private networks only.
+
+**Host from this PC:** with `npm run host` running, open http://localhost:4173 on this computer and choose **Host this room**. To play as well, open a second window and enter the city as usual. Up to 16 people share a room; the next person starts a second one.
+
+**Use the RTX 3050:** Windows Settings > System > Display > Graphics, add your browser, choose High performance, then restart the browser.
+
+## Controls
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| W A S D | Move or drive | V | Call your vehicle |
+| Mouse | Look | C | Camera |
+| Shift | Run | Tab | Case board |
+| Space | Jump, or handbrake | L | Rankings |
+| E | Use, read, talk | Enter | Chat |
+| F | Get in or out, ride along | Esc | Menu: graphics, captions, voices, volume, music |
+| M | Full map. Click a place to set a route | B | Emoji and quick phrases |
+| 1 to 8 | Send an emoji, or pick an answer | H | Horn |
+| O | Operation board: tasks, riddles, contribution | G | First person on foot |
+
+X drops a parcel or abandons a race.
+
+**Voices:** characters murmur unless Windows has an Indian English voice. To add one: Windows Settings > Time & language > Speech > Add voices > English (India), then restart the browser. Speech uses only voices installed on your computer.
+
+## The operation
+
+Everyone in a room shares one operation. The finale opens when the group has done 7 of the 10 main tasks (70%) and 15 of the 24 side-job levels (60%). Anyone's work counts, alone or together.
+
+- **Seven terminals** are used in first person. Each has three steps, and different people can do different steps.
+- **Three team missions**: hold the plates on the cable bridge, carry six power cells to Charminar, charge the ring in the storm. The bridge needs as many people as are playing, up to three.
+- **Nine fragments** are hidden behind riddles. The first person to find one earns more.
+- **Ranking:** main work, side jobs, fragments and team work add up to your contribution. It decides your place and your share of the final reward.
+- **Finale:** everyone meets at Hussain Sagar, tunes a dial each, then votes in secret. There are four endings, listed in `shared/operation.ts`. They depend on the vote, the fragments and how evenly the work was shared.
+
+## Hosting
+
+Only a browser on the PC that runs the game can host. The server refuses everyone else. The host has no body, is never listed and does not score. The join screen tells players that a host may be watching.
+
+| Tool | What it does |
+|---|---|
+| Drone (1) | WASD to fly, E and Q for height, Shift for speed, drag to look |
+| Ghost walk (2) | Walk at street level, through walls |
+| Follow (3), Their eyes (4) | Watch one player. Tab moves to the next |
+| Danger zones | Choose radius and drain, then click the map or place it under the camera. Players inside lose signal and wake up elsewhere at zero. Work done inside earns half as much again |
+| Player cards | Place, activity, signal, points, idle time. Bring here, pause chat, remove for five minutes |
+| Everyone | Message, time of day, weather, bring all to the lake or camera, start a new operation |
+
+## Work on it
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Runs from source. Add `?hour=21&rain=1` to the address to fix time and weather |
+| `npm test` | Tests the rules, the case, the money and whether every place can be reached |
+| `npm run check` | Checks types |
+
+- `shared/` map positions, prices, rewards and scoring
+- `server/` the referee: `case007.ts` holds the case, `game.ts` the rules, `store.ts` the database
+- `client/src/` the world: `layout.ts` where things stand, `city.ts` how they look, `stage.ts` light and weather, `main.ts` play, `landmarks.ts` the famous places, `talk.ts` everything people say, `jobs.ts` the side-job screens, `map.ts` the map, `audio.ts` sound
+- `shared/quests.ts` the side jobs: how each puzzle is made and checked
+- `shared/operation.ts`, `server/operation.ts`, `server/terminals.ts` the operation, host tools and terminal puzzles
+- `client/src/term.ts` first-person terminals, `ops.ts` their models, `opui.ts` board and endings, `host.ts` the control room
+- `data/` saved players and operations. Delete it to start over
+- `docs/NEXUS_PLAN.md` the plan

@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [ { "name": "nexus", "runtimeExecutable": "node", "runtimeArgs": ["server/index.ts", "--dev"], "port": 4173 } ] }
