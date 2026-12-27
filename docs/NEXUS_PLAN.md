@@ -1,6 +1,6 @@
 # NEXUS: Beyond the Unknown – Master Plan
 
-Version 0.4, 27 December 2026. Names of people, places and organisations are working names.
+Version 0.5, 27 December 2026. Names of people, places and organisations are working names.
 
 ## 0. Current direction: a browser game first
 
@@ -11,6 +11,7 @@ Decided 27 December 2026: build with what we already have, without a heavy game 
 | Graphics | Three.js in the browser. All models, textures, signs and sound are generated in code |
 | Server | One Node program with a built-in SQLite database. It decides money, items, positions and case answers |
 | Multiplayer | Up to 16 players per room, on one computer or a local network |
+| Sharing | One Docker container, started by a script. Saves live in a Docker volume |
 | Setting | A compact Hyderabad with real landmarks and invented people. This replaces the fictional city of Meghapur below |
 | Cost and installs | Nothing to buy. Everything lives in this folder on D: |
 
@@ -59,7 +60,9 @@ One room, one shared operation: ten main tasks, 24 side-job levels, nine fragmen
 
 Endings: Nine Chairs, One Table (vote to open, all nine fragments, work shared fairly) · The Open City (vote to open) · The Quiet City (shut it down) · The Ninth Chair (keep it; names the top contributor). The top contributor's vote breaks a tie.
 
-The host is trusted because of where they connect from: only the computer running the server. Moving to a public server would need real accounts and a host login first.
+In Docker the host is trusted because they hold a private key. Without Docker, it is because they connect from the computer running the server. A public server would need real accounts and encryption first.
+
+**Ideas for later, most useful first:** phone and gamepad controls · reconnect after a dropped connection · hints that cost contribution when a group is stuck · match settings for the host (length, difficulty, teams) · a match summary to save and share · proximity voice chat (needs HTTPS) · a ready-made image so nobody has to build · a Neon District with Case 008.
 
 ## 1. What we are building
 

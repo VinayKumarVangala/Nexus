@@ -2,19 +2,17 @@
 
 A multiplayer 3D mystery game set in a compact Hyderabad: Charminar, Laad Bazaar, Golconda Fort, Chowmahalla Palace, Hussain Sagar with its Buddha, the Durgam Cheruvu cable bridge, Cyber Towers and T-Hub. Distances are shortened and the models are simplified. The people and the story are invented. It runs in the browser.
 
-## Play
+## Start a match (Windows)
 
-Needs Node 24 or newer. The first time only, run `npm install`. Then:
+1. Download or clone this folder.
+2. Double-click **`start-nexus.bat`**. It sets up Docker and the game, then shows two links.
+3. Send the **share** link to friends on the same Wi-Fi. Keep the **host** link to yourself.
 
-```powershell
-npm start
-```
+Up to 16 people share a room; the next person starts a second one. To play while hosting, open `http://localhost:4173` in a second window. More in the [hosting guide](docs/HOSTING.md), including [what to do if friends cannot connect](docs/HOSTING.md#if-friends-cannot-connect).
 
-Open http://localhost:4173 in Chrome or Edge.
+## Run without Docker
 
-**With friends on the same Wi-Fi:** run `npm run host` instead. It prints an address for them to open. Everyone who types the same room name meets in the same city. If Windows asks, allow Node on private networks only.
-
-**Host from this PC:** with `npm run host` running, open http://localhost:4173 on this computer and choose **Host this room**. To play as well, open a second window and enter the city as usual. Up to 16 people share a room; the next person starts a second one.
+Needs Node 24 or newer. The first time only, run `npm install`. Then use `npm start` to play on this computer, or `npm run host` to let your network in. Open http://localhost:4173 in Chrome or Edge.
 
 **Use the RTX 3050:** Windows Settings > System > Display > Graphics, add your browser, choose High performance, then restart the browser.
 
@@ -48,7 +46,7 @@ Everyone in a room shares one operation. The finale opens when the group has don
 
 ## Hosting
 
-Only a browser on the PC that runs the game can host. The server refuses everyone else. The host has no body, is never listed and does not score. The join screen tells players that a host may be watching.
+With Docker, hosting needs the private host link from the start window. Without Docker, only a browser on the PC that runs the game can host. The server refuses everyone else. The host has no body, is never listed and does not score. The join screen tells players that a host may be watching.
 
 | Tool | What it does |
 |---|---|
@@ -74,4 +72,5 @@ Only a browser on the PC that runs the game can host. The server refuses everyon
 - `shared/operation.ts`, `server/operation.ts`, `server/terminals.ts` the operation, host tools and terminal puzzles
 - `client/src/term.ts` first-person terminals, `ops.ts` their models, `opui.ts` board and endings, `host.ts` the control room
 - `data/` saved players and operations. Delete it to start over
-- `docs/NEXUS_PLAN.md` the plan
+- `Dockerfile`, `compose.yaml` the container. `start-nexus.bat`, `stop-nexus.bat` the Windows scripts
+- `docs/NEXUS_PLAN.md` the plan, `docs/HOSTING.md` the hosting guide, `CHANGELOG.md` what changed
