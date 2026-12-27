@@ -70,3 +70,4 @@ select { color: var(--ink); background: var(--paper); border: 0; padding: 9px 10
 @media (max-width: 900px) { .ctl { width: 250px; } }
 #ui:has(#screen.desk) .hud:not(#toasts, #caption, #news, #signal), #ui:has(#screen.finale) .hud { visibility: hidden; }
 #away { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); background: #120d16f2; border-top: 4px solid var(--gold); padding: 20px 30px; font-size: 21px; z-index: 9; }
+.choices { display: grid; gap: 10px; margin: 14px 0; } .choices button { text-align: left; background: #ffffff14; border: 0; border-left: 4px solid var(--gold); padding: 14px 16px; font-size: 16px; color: inherit; } .choices button:hover { background: #ffffff28; } .choices b { display: block; font-size: 20px; margin-bottom: 2px; } .start [role=alert] { color: #ffb08a; min-height: 1.4em; } .hosting #screen { z-index: 5; }

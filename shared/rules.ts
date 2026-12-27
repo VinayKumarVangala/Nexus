@@ -56,7 +56,7 @@ export type CaseView = {
 };
 export type Vehicle = { kind: VehicleKind; paint: string; engine: number; grip: number };
 export type Job = { drop: number; pay: number; endsAt: number };
-export type Profile = {
+export type Profile = { code: string;
   id: string; name: string; coat: string; tokens: number; xp: number; vehicles: Vehicle[]; paints: string[]; items: string[];
   tickets: number[]; photos: string[]; raw: Raw; case: CaseView; job: Job | null; bestTrial: number | null;
   garage: { owner: string | null; mine: boolean; till: number }; quests: Partial<Record<QuestKind, number>>;

@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import { DROPS, NPCS, SPAWN, dist, onLand, placeName } from '../shared/world.ts';
 import type { Vec2 } from '../shared/world.ts';
 import { CELLS, FINALE, FRAGMENTS, MAIN_NEED, PADS, PAD_HOLD, PAD_R, POINTS, SIDE_NEED, STORM, TASKS, VOTES, doneTasks, riddlesOpen, task } from '../shared/operation.ts';
-import type { EndingId, HostInfo, OpView, TaskId, TermId, Vote, Zone } from '../shared/operation.ts';
+import type { EndingId, HostInfo, MatchInfo, OpView, TaskId, TermId, Vote, Zone } from '../shared/operation.ts';
 import { openGround } from '../client/src/layout.ts';
 import { checkPuzzle, makePuzzle } from './terminals.ts';
 import type { Puzzle } from './terminals.ts';
@@ -29,6 +29,9 @@ export class Operation {
     r.season.cells = r.season.cells.map(c => (c === 'in' ? 'in' : 'here')); // nobody is carrying anything after a restart
     this.zoneId = Math.max(this.zoneId, ...r.zones.map(z => z.id + 1)); this.rooms.set(name, r); return r;
   }
+  match: MatchInfo = { open: true, players: 0, at: 0 };
+  /** Forgets what is in memory, after the stored progress was replaced. */
+  forget() { this.rooms.clear(); this.blocked.clear(); this.dirty.clear(); }
   saveAll() { for (const name of this.rooms.keys()) this.save(name); }
   private save(name: string) { this.game.store.saveRoom(name, this.room(name)); this.dirty.add(name); }
   private active(name: string) { const now = this.game.now(); return this.game.inRoom(name).filter(p => !p.away && now - p.seenAt < IDLE); }
@@ -143,7 +146,7 @@ export class Operation {
   // ---- The host ----
   info(h: Host): HostInfo {
     const now = this.game.now(), names = new Map<string, number>([[h.room, 0]]); for (const p of this.game.players.values()) names.set(p.room, (names.get(p.room) ?? 0) + 1); const op = this.view(h.room);
-    return { room: h.room, rooms: [...names].map(([name, n]) => ({ name, n })), op, rows: this.game.inRoom(h.room).map(p => ({ id: p.row.id, name: p.row.name, coat: p.row.coat, place: placeName(p.pose.x, p.pose.z), signal: p.signal, idle: Math.floor((now - p.seenAt) / 1000), total: op.shares.find(s => s.id === p.row.id)?.total ?? 0, muted: p.muted, carry: p.carry >= 0, danger: p.danger, doing: p.away ? 'Reconnecting' : p.doing || (p.carry >= 0 ? 'Carrying a power cell' : p.trial ? 'Racing' : p.job ? 'Delivering a parcel' : p.pose.k ? 'Driving' : p.pose.on ? 'Riding along' : p.pose.v > 0.3 ? 'Walking' : 'Standing') })) };
+    return { match: this.match, room: h.room, rooms: [...names].map(([name, n]) => ({ name, n })), op, rows: this.game.inRoom(h.room).map(p => ({ id: p.row.id, name: p.row.name, coat: p.row.coat, place: placeName(p.pose.x, p.pose.z), signal: p.signal, idle: Math.floor((now - p.seenAt) / 1000), total: op.shares.find(s => s.id === p.row.id)?.total ?? 0, muted: p.muted, carry: p.carry >= 0, danger: p.danger, doing: p.away ? 'Reconnecting' : p.doing || (p.carry >= 0 ? 'Carrying a power cell' : p.trial ? 'Racing' : p.job ? 'Delivering a parcel' : p.pose.k ? 'Driving' : p.pose.on ? 'Riding along' : p.pose.v > 0.3 ? 'Walking' : 'Standing') })) };
   }
   command(h: Host, a: any): Reply {
     const r = this.room(h.room), p = this.game.players.get(String(a?.id)), mine = p?.room === h.room ? p : null;
@@ -156,7 +159,7 @@ export class Operation {
       case 'gather': { const at = a.x === undefined ? FINALE : { x: fin(a.x, -600, 200) ?? 0, z: fin(a.z, -200, 520) ?? 0 }; if (!onLand(at.x, at.z)) return no('Pick a spot inside the city.'); this.game.inRoom(h.room).forEach((q, i) => this.game.place(q, openGround(at.x + (i % 6) * 1.6 - 4, at.z + 4 + Math.floor(i / 6) * 1.6))); return yes('Everyone is on the way'); }
       case 'move': if (!mine) return no('That player has left.'); this.game.place(mine, onLand(Number(a.x), Number(a.z)) ? openGround(Number(a.x), Number(a.z)) : SPAWN); return yes(`${mine.row.name} moved`);
       case 'mute': if (!mine) return no('That player has left.'); mine.muted = !mine.muted; mine.send({ t: 'toast', msg: mine.muted ? 'The host has paused your chat.' : 'You can chat again.' }); return yes(`${mine.row.name}: chat ${mine.muted ? 'paused' : 'on'}`);
-      case 'remove': if (!mine) return no('That player has left.'); this.blocked.set(mine.row.id, this.game.now() + 5 * 60_000); mine.send({ t: 'kicked', why: 'The host removed you from the room. You can come back in five minutes.' }); this.game.leave(mine); return yes(`${mine.row.name} removed for five minutes`);
+      case 'remove': if (!mine) return no('That player has left.'); this.blocked.set(mine.row.id, a.ban ? Infinity : this.game.now() + 5 * 60_000); mine.send({ t: 'kicked', why: a.ban ? 'The host removed you from this match.' : 'The host removed you from the match. You can come back in five minutes.' }); this.game.leave(mine); return yes(`${mine.row.name} ${a.ban ? 'is out for this match' : 'kicked for five minutes'}`);
       case 'restart': this.restart(h.room); return yes('New operation started');
     }
     return no('Unknown command.');
