@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 – 27 December 2026
+
+- Uppal: open off-road country east of the Ring Road, with hills, boulders, a marked dirt trail with jumps, and the cricket stadium, which you can drive into
+- Vehicles follow the slope, slow down uphill and can leave the ground. Off-roaders keep their speed on dirt, sports cars and sports bikes lose the most
+- Boats on Hussain Sagar: nine are tied up along the promenade, as speedboats, fishing boats and swan boats. Friends can ride along
+- A vehicle called in the hills arrives next to you
+- One new character, one landmark to photograph and two delivery addresses
+
 ## 0.4.0 – 27 December 2026
 
 - Everyone now has a bike as well as a car. Progress saved in older versions gains one too
