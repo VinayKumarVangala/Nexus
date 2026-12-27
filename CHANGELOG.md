@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 – 27 December 2026
+
+- Hosting is now the main button on the host page, and the control room can open the game in a second window
+- The host link also works in a tab that already shows the game, and the browser remembers it
+- Clearer messages when a page cannot host, or is waiting for the host
+
 ## 0.3.0 – 27 December 2026
 
 - Phones that open the link become controllers, paired with a five-character player code. Gamepads work too

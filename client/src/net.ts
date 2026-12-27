@@ -7,11 +7,16 @@ export class Net {
   now() { return Date.now() + this.offset; }
   join(name: string, coat: string, room: string, code = ''): Promise<void> { return this.connect({ t: 'hello', code, name, coat, room, session: this.session }) as Promise<any>; }
   /** The host link carries a private key after the #, which browsers never send to servers or put in logs. */
-  hostKey = (() => { const m = /^#host=([\w-]+)$/.exec(location.hash); if (m) { sessionStorage.setItem('nexus.host', m[1]); history.replaceState(null, '', location.pathname + location.search); } return sessionStorage.getItem('nexus.host') ?? ''; })();
+  /** Remembered in this browser, so every tab on the host's computer can host. */
+  hostKey = (() => { const m = /^#host=([\w-]+)$/.exec(location.hash); if (m) { localStorage.setItem('nexus.host', m[1]); history.replaceState(null, '', location.pathname + location.search); } return localStorage.getItem('nexus.host') ?? ''; })();
   /** Opens the host's connection. */
-  control(room: string): Promise<{ links: string[]; info: HostInfo }> { return this.connect({ t: 'control', room, key: this.hostKey }); }
+  async control(room: string): Promise<{ links: string[]; info: HostInfo }> {
+    try { return await this.connect({ t: 'control', room, key: this.hostKey }); }
+    catch (e: any) { if (e.denied && this.hostKey) { this.hostKey = ''; localStorage.removeItem('nexus.host'); } throw e; }
+  }
   private session = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); private hello: object = {}; private last = 0;
   constructor() {
+    addEventListener('hashchange', () => { if (location.hash.startsWith('#host=')) location.reload(); }); // the host link, pasted into a tab that already shows the game
     addEventListener('pagehide', () => this.send({ t: 'bye' }));
     setInterval(() => { if (this.open && performance.now() - this.last > 6000) { this.ws.onclose = null; this.ws.close(); this.dropped(''); } }, 1000);
   }
@@ -25,6 +30,7 @@ export class Net {
     this.onLost('The game server cannot be reached.');
   }
   private connect(hello: object): Promise<any> {
+    if (this.ws && !this.open) { this.ws.onclose = null; this.ws.close(); } // stop waiting at the gate
     this.hello = hello; const token = localStorage.getItem('nexus.token') ?? '';
     return new Promise((done, fail) => {
       const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)); let kicked = '';

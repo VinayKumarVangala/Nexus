@@ -35,7 +35,7 @@ export function openStart(ui: UI, m: MatchInfo) {
     catch (e) { draw(m); err.textContent = (e as Error).message || 'That file could not be loaded.'; }
   };
   file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (!f) return; if (m.players) sureThen(`Loading this file replaces the progress of ${people(m.players)} stored on this computer.`, 'Load the file', () => void load(f)); else void load(f); };
-  const draw = (now: MatchInfo, note = '') => el.replaceChildren(h('h2', {}, 'Start a match'), h('p', {}, 'Players who open your link wait at the gate until you choose.'), note ? h('p', { class: 'call' }, note) : '',
+  const draw = (now: MatchInfo, note = '') => el.replaceChildren(h('h2', {}, 'Start a match'), h('p', {}, 'Players who open your link wait at the gate until you choose. To play yourself, start the match, then press "Play in a second window".'), note ? h('p', { class: 'call' }, note) : '',
     h('div', { class: 'choices' },
       now.players ? h('button', { onclick: () => void start({ do: 'continue' }) }, h('b', {}, note ? 'Start with the loaded game' : 'Continue'), `${people(now.players)}${!note && now.at ? `, last played ${when(now.at)}` : ''}`) : '',
       h('button', { onclick: () => (now.players ? sureThen(`A new game erases the progress of ${people(now.players)} stored on this computer.`, 'Erase and start new', () => choose()) : choose()) }, h('b', {}, 'New game'), 'Everyone starts from the beginning'),

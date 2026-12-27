@@ -74,3 +74,4 @@ select { color: var(--ink); background: var(--paper); border: 0; padding: 9px 10
 #stats .code { display: block; color: #e2d6bf; } .big { font-size: 22px; letter-spacing: 2px; color: var(--gold); } #cursor { position: fixed; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--paper); box-shadow: 0 0 0 2px #0b0810, inset 0 0 0 2px #0b0810; pointer-events: none; z-index: 50; } #cursor.hot { background: var(--gold); }
 .tips p { margin: 4px 0; color: #ffd48a; } .pick { margin: 12px 0; } .pick b { display: block; margin-bottom: 4px; } .crews { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; } .crews div { border-left: 4px solid; background: #ffffff12; padding: 8px 12px; } .crews b { display: block; font-size: 26px; } .crews small { display: block; color: var(--muted); }
 .crt > .tips { flex: none; }
+.hostfirst { flex-direction: row-reverse; justify-content: flex-end; }
