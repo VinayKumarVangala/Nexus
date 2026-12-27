@@ -6,8 +6,10 @@ export class Net {
   onProfile = (_: Profile) => {}; onPeers = (_: Peer[], __: number) => {}; onPlace = (_: number, __: number) => {}; onToast = (_: string) => {}; onChat = (_: { from: string; id: string; msg: string }) => {}; onBoard = (_: BoardRow[], __: string) => {}; onLost = (_: string) => {}; onOp = (_: OpView, __: OpView) => {}; onNews = (_: string) => {}; onSignal = (_: number, __: boolean) => {}; onInfo = (_: HostInfo) => {}; onLog = (_: number, __: string, ___: boolean) => {}; onEmote = (_: { from: string; id: string; e: string }) => {};
   now() { return Date.now() + this.offset; }
   join(name: string, coat: string, room: string): Promise<void> { return this.connect({ t: 'hello', token: localStorage.getItem('nexus.token') ?? '', name, coat, room }) as Promise<any>; }
-  /** Opens the host's connection. Works only on the computer that runs the game. */
-  control(room: string): Promise<{ links: string[]; info: HostInfo }> { return this.connect({ t: 'control', room }); }
+  /** The host link carries a private key after the #, which browsers never send to servers or put in logs. */
+  hostKey = (() => { const m = /^#host=([\w-]+)$/.exec(location.hash); if (m) { sessionStorage.setItem('nexus.host', m[1]); history.replaceState(null, '', location.pathname + location.search); } return sessionStorage.getItem('nexus.host') ?? ''; })();
+  /** Opens the host's connection. */
+  control(room: string): Promise<{ links: string[]; info: HostInfo }> { return this.connect({ t: 'control', room, key: this.hostKey }); }
   private connect(hello: object): Promise<any> {
     return new Promise((done, fail) => {
       const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)); let kicked = '';

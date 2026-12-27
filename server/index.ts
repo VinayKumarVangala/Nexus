@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage } from 'node:http';
-import { mkdirSync, createReadStream, existsSync, statSync } from 'node:fs';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { mkdirSync, createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
@@ -15,7 +16,14 @@ const lan = process.argv.includes('--lan'), dev = process.argv.includes('--dev')
 const port = Number(process.env.PORT ?? 4173), root = resolve(import.meta.dirname, '..'), dist = join(root, 'dist');
 const data = process.env.NEXUS_DATA ?? join(root, 'data');
 mkdirSync(data, { recursive: true });
-const game = new Game(new Store(join(data, 'nexus.db')));
+const store = new Store(join(data, 'nexus.db')), game = new Game(store);
+/** In a container every visitor seems to come from the same address, so the host proves who they are with a private key instead. */
+const keyFile = join(data, 'host-key.txt'), hostKey = process.argv.includes('--host-key') ? readKey() : '';
+function readKey() {
+  const old = existsSync(keyFile) ? readFileSync(keyFile, 'utf8').trim() : ''; if (/^[\w-]{24,}$/.test(old)) return old;
+  const key = randomBytes(24).toString('base64url'); writeFileSync(keyFile, key, { mode: 0o600 }); return key;
+}
+const sameKey = (v: unknown) => { const a = Buffer.from(String(v ?? '')), b = Buffer.from(hostKey); return a.length === b.length && timingSafeEqual(a, b); };
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
 let vite: any = null;
@@ -48,7 +56,8 @@ http.on('upgrade', (req, socket, head) => {
 const cleanName = (v: unknown) => String(v ?? '').replace(/[^\p{L}\p{N}\p{M} _.-]/gu, '').trim().slice(0, 18) || 'Traveller';
 /** Only a browser on this same computer, opened as localhost, may host. */
 const isHostPc = (req: IncomingMessage) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '') && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '');
-const addresses = () => (lan ? Object.values(networkInterfaces()).flatMap(l => l ?? []).filter(n => n.family === 'IPv4' && !n.internal).map(n => `http://${n.address}:${port}`) : []);
+const given = (process.env.NEXUS_LINKS ?? '').split(',').map(s => s.trim()).filter(s => /^https?:\/\/[\w.:-]+$/.test(s));
+const addresses = () => given.length || hostKey ? given : (lan ? Object.values(networkInterfaces()).flatMap(l => l ?? []).filter(n => n.family === 'IPv4' && !n.internal).map(n => `http://${n.address}:${port}`) : []);
 wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   let host: Host | null = null;
   let me: Player | null = null, count = 0, since = Date.now();
@@ -66,7 +75,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       return send({ t: 'reply', n: m.n, reply });
     }
     if (!me && m.t === 'control') {
-      if (!isHostPc(req)) { send({ t: 'denied', msg: 'Only the computer running the game can host. Open http://localhost there.' }); return ws.close(); }
+      if (!(hostKey ? sameKey(m.key) : isHostPc(req))) { send({ t: 'denied', msg: hostKey ? 'To host, open the host link shown by the start window on the computer running the game.' : 'Only the computer running the game can host. Open http://localhost there.' }); return ws.close(); }
       host = { room: String(m.room ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'city', send }; game.op.hosts.add(host);
       return send({ t: 'hosting', room: host.room, now: Date.now(), links: addresses(), info: game.op.info(host) });
     }
@@ -99,5 +108,9 @@ openGround(0, 0); // works out the walkable city once, before anyone is waiting
 http.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
   console.log(`NEXUS is running: http://localhost:${port}`);
   for (const a of addresses()) console.log(`Friends on your network: ${a}`);
-  if (lan) console.log(`To host: open http://localhost:${port} on this computer and choose "Host this room".`);
+  if (lan && !hostKey) console.log(`To host: open http://localhost:${port} on this computer and choose "Host this room".`);
 });
+/** Saves everything before the program ends, so stopping the container never loses progress. */
+let ending = false;
+const stop = () => { if (ending) return; ending = true; for (const p of [...game.players.values()]) game.leave(p); game.op.saveAll(); store.close(); process.exit(0); };
+process.on('SIGTERM', stop); process.on('SIGINT', stop);

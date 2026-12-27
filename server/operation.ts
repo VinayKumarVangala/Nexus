@@ -28,6 +28,7 @@ export class Operation {
     r.season.cells = r.season.cells.map(c => (c === 'in' ? 'in' : 'here')); // nobody is carrying anything after a restart
     this.zoneId = Math.max(this.zoneId, ...r.zones.map(z => z.id + 1)); this.rooms.set(name, r); return r;
   }
+  saveAll() { for (const name of this.rooms.keys()) this.save(name); }
   private save(name: string) { this.game.store.saveRoom(name, this.room(name)); this.dirty.add(name); }
   private active(name: string) { const now = this.game.now(); return this.game.inRoom(name).filter(p => now - p.seenAt < IDLE); }
   zones(name: string): Zone[] { const r = this.room(name), s = r.season; return [...r.zones, ...(this.open(s, 'storm') && !s.steps.storm ? [{ id: 0, x: STORM.x, z: STORM.z, r: STORM.r, power: STORM.power, storm: true }] : [])]; }

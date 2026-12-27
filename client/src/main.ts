@@ -238,7 +238,7 @@ function hud(hour: number, rain: number, goal: { x: number; z: number } | null) 
 }
 ui.join(localStorage.getItem('nexus.name') ?? '', localStorage.getItem('nexus.coat') ?? '', async (name, coat, room) => {
   sound.start(); const fresh = !localStorage.getItem('nexus.token'); await net.join(name, coat, room); localStorage.setItem('nexus.name', name); localStorage.setItem('nexus.coat', coat); stage.scene.remove(avatar.root); avatar = new Person(coat, net.id.charCodeAt(0)); stage.scene.add(avatar.root); term.coat = coat; joined = true; endingShown = net.op.ending ? net.op.no : -1; ui.show(true); ui.stats(net.profile); applyCase(net.profile); if (fresh || !net.profile.xp) ui.intro();
-}, ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) ? async room => {
+}, net.hostKey || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) ? async room => {
   sound.start(); const r = await net.control(room); hosting = new Control(ui, canvas, r.info, r.links, id => { const o = peers.get(id); return o ? { x: o.x, y: o.person.root.position.y, z: o.z, r: o.r, v: o.v, wheels: !!o.car || !!o.peer.pose.on } : null; }); endingShown = r.info.op.ending ? r.info.op.no : -1; document.body.classList.add('hosting');
 } : null);
 if (dev) (window as any).nexus = { term, ops, peerMap: peers, get hosting() { return hosting; }, talkTo, showMap, setWay, sound, city, get peers() { return peers; }, get way() { return way; }, me, cam, stage, net, ui, keys, streets, step, target, use, toggleRide, get ride() { return ride; }, get driving() { return driving; }, set hour(v: number) { hourFix = v; }, set rain(v: number) { rainFix = v; }, go(x: number, z: number) { me.x = x; me.z = z; me.y = groundY(x, z); }, ARCHIVE };

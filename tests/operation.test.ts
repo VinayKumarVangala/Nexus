@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
@@ -61,4 +61,18 @@ test('only this computer can host; network players can join but not take control
     const mine = await talk('localhost', { t: 'control', room: 'x' }); assert.equal(mine.t, 'hosting'); assert.equal((await talk('127.0.0.1', { t: 'control' }, { host: 'evil.example' })).t, 'denied');
     const lan = Object.values(networkInterfaces()).flatMap(l => l ?? []).find(n => n.family === 'IPv4' && !n.internal)?.address; if (lan) { assert.ok(mine.links.some((l: string) => l.includes(lan))); assert.equal((await talk(lan, { t: 'control' })).t, 'denied'); assert.equal((await talk(lan, { t: 'control' }, { host: 'localhost' })).t, 'denied'); assert.equal((await talk(lan, { t: 'hello', name: 'Friend', coat: '#aabbcc', room: 'x' })).t, 'welcome'); console.log('checked over the network address'); } else console.log('no network address to check');
   } finally { srv.kill(); await new Promise(r => srv.on('exit', r)); rmSync(dir, { recursive: true, force: true }); }
+});
+test('with a host key, only the key opens the control room, and it stays the same after a restart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nexus-')), port = 4900 + Math.floor(Math.random() * 90), keys: string[] = [];
+  try {
+    for (let i = 0; i < 2; i++) {
+      const srv = spawn(process.execPath, ['server/index.ts', '--host-key'], { env: { ...process.env, PORT: String(port), NEXUS_DATA: dir, NEXUS_LINKS: 'http://192.168.1.50:4173, javascript:alert(1)' }, stdio: ['ignore', 'pipe', 'inherit'] });
+      try {
+        let said = ''; await new Promise<void>(r => srv.stdout.on('data', d => { said += d; if (said.includes('running')) r(); })); const key = readFileSync(join(dir, 'host-key.txt'), 'utf8'); keys.push(key); assert.ok(!said.includes(key), 'the key is not printed');
+        const ask = (k?: unknown) => new Promise<any>((ok, bad) => { const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); ws.on('error', bad); ws.on('open', () => ws.send(JSON.stringify({ t: 'control', key: k }))); ws.on('message', d => { ws.close(); ok(JSON.parse(String(d))); }); });
+        for (const bad of [undefined, '', 'x'.repeat(key.length), null, {}]) assert.equal((await ask(bad)).t, 'denied'); const ok = await ask(key); assert.equal(ok.t, 'hosting'); assert.deepEqual(ok.links, ['http://192.168.1.50:4173']);
+      } finally { srv.kill(); await new Promise(r => srv.on('exit', r)); }
+    }
+    assert.equal(keys[0], keys[1]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

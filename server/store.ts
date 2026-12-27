@@ -51,6 +51,7 @@ export class Store {
     const { id, name, tokens, ...data } = row;
     this.db.prepare('UPDATE players SET name = ?, data = ? WHERE id = ?').run(name, JSON.stringify(data), id);
   }
+  close() { this.db.close(); }
   loadRoom(name: string): unknown { const r = this.db.prepare('SELECT data FROM rooms WHERE name = ?').get(name) as any; return r ? JSON.parse(r.data) : null; }
   saveRoom(name: string, data: unknown) { this.db.prepare('INSERT INTO rooms VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET data = excluded.data').run(name, JSON.stringify(data)); }
   /** Adds or removes money and records why. Refuses to go below zero. */
