@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintHex } from '../../shared/rules.ts';
+import { SHAPES } from './vehicles.ts';
 import type { VehicleKind } from '../../shared/rules.ts';
 import { groundY } from '../../shared/world.ts';
 import { BLOCKS, rng } from './layout.ts';
@@ -47,13 +48,16 @@ export class Person {
 }
 
 export class VehicleModel {
-  root = new THREE.Group(); private tilt = new THREE.Group(); private wheels: { o: THREE.Group; front: boolean; r: number }[] = []; private paint = mat('#fff', 0.28, 0.35); private tail = glow('#ff2413', 1.4); kind: VehicleKind; seats: THREE.Vector3[]; private lean = 0; private pitch = 0;
-  constructor(kind: VehicleKind, paint: string) {
-    this.kind = kind; this.root.add(this.tilt); const rubber = mat('#121214', 0.9), chrome = mat('#cfd4d8', 0.18, 0.95), glass = new THREE.MeshStandardMaterial({ color: '#0d1519', roughness: 0.06, metalness: 0.6, transparent: true, opacity: 0.62 }), dark = mat('#17181b', 0.7), front = glow('#fff0cf', 5), T = this.tilt;
-    (this.paint as THREE.MeshStandardMaterial).envMapIntensity = 1.6; this.setPaint(paint);
+  root = new THREE.Group(); private tilt = new THREE.Group(); private wheels: { o: THREE.Group; front: boolean; r: number }[] = []; private paint = mat('#fff', 0.28, 0.35); private tail = glow('#ff2413', 1.4); kind: VehicleKind; style: number; seats: THREE.Vector3[]; private lean = 0; private pitch = 0;
+  /** Without a style it is one of the older vehicles that make up the traffic. */
+  constructor(kind: VehicleKind, paint: string, style = -1) {
+    this.kind = kind; this.style = style; this.root.add(this.tilt); const rubber = mat('#121214', 0.9), chrome = mat('#cfd4d8', 0.18, 0.95), glass = new THREE.MeshStandardMaterial({ color: '#0d1519', roughness: 0.06, metalness: 0.6, transparent: true, opacity: 0.62 }), dark = mat('#17181b', 0.7), front = glow('#fff0cf', 5), T = this.tilt;
+    (this.paint as THREE.MeshStandardMaterial).envMapIntensity = 1.1; this.setPaint(paint);
     const wheel = (x: number, z: number, r: number, w: number, f: boolean) => { const g = new THREE.Group(), spin = new THREE.Group(); g.position.set(x, r, z); g.add(spin); this.root.add(g); const a = mesh(new THREE.TorusGeometry(r - w * 0.42, w * 0.44, 10, 24), rubber, spin); a.rotation.y = Math.PI / 2; const h = mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, w * 0.5, 18), chrome, spin); h.rotation.z = Math.PI / 2; for (let i = 0; i < 3; i++) { const s = mesh(new THREE.BoxGeometry(w * 0.56, r * 1.12, 0.045), dark, spin); s.rotation.x = (i * Math.PI) / 3; } this.wheels.push({ o: g, front: f, r }); };
     const profile = (pts: number[][], w: number, m: THREE.Material, bevel = 0.07) => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) p.length === 4 ? s.quadraticCurveTo(p[0], p[1], p[2], p[3]) : s.lineTo(p[0], p[1]); const g = new THREE.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 10 }); g.translate(0, 0, -w / 2 + bevel).rotateY(-Math.PI / 2); return mesh(g, m, T); };
-    if (kind === 'car') { // rounded 1960s saloon
+    const shape = SHAPES[kind][style];
+    if (shape) this.seats = shape({ T, paint: this.paint, tail: this.tail, front, chrome, dark, glass, mesh, mat, wheel, profile });
+    else if (kind === 'car') { // rounded 1960s saloon
       profile([[-2.05, 0.38], [-2.18, 0.72, -1.98, 0.92], [-1.5, 1.02, -1.1, 1.0], [0.85, 1.0], [1.55, 0.98, 1.98, 0.82], [2.16, 0.68, 2.08, 0.38], [1.72, 0.36], [1.6, 0.76, 1.3, 0.77], [0.98, 0.76, 0.9, 0.36], [-0.95, 0.36], [-1.03, 0.76, -1.34, 0.77], [-1.65, 0.76, -1.75, 0.36]], 1.66, this.paint, 0.11);
       profile([[-1.35, 0.98], [-1.12, 1.44, -0.72, 1.5], [0.05, 1.52, 0.32, 1.44], [0.68, 1.22, 0.86, 0.98]], 1.38, glass, 0.09); profile([[-1.0, 1.44], [-0.8, 1.545, -0.45, 1.555], [0.02, 1.57, 0.32, 1.43], [0, 1.47], [-0.7, 1.47]], 1.36, this.paint, 0.05);
       for (const x of [-1, 1]) for (const z of [-0.28, 0.0]) mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), this.paint, T, x * 0.685, 1.22, z === 0 ? 0.42 : -0.42).rotation.x = z === 0 ? -0.35 : 0;
@@ -72,7 +76,7 @@ export class VehicleModel {
     }
     T.traverse(o => { if (o instanceof THREE.Mesh && (o.material === glass || o.material instanceof THREE.MeshBasicMaterial)) o.castShadow = false; });
   }
-  setPaint(id: string) { this.paint.color.set(paintHex(id)); this.paint.metalness = id === 'silver-nitrate' ? 0.95 : 0.35; this.paint.roughness = id === 'silver-nitrate' ? 0.14 : 0.28; }
+  setPaint(id: string) { const c = this.paint.color.set(paintHex(id)), l = c.r * 0.21 + c.g * 0.72 + c.b * 0.07; if (l > 0.45) c.multiplyScalar(0.45 / l); /* pale paint would glare in full sun */ this.paint.metalness = id === 'silver-nitrate' ? 0.95 : 0.35; this.paint.roughness = id === 'silver-nitrate' ? 0.14 : 0.28; }
   animate(dt: number, speed: number, steer: number, brake: boolean) {
     for (const w of this.wheels) { (w.o.children[0] as THREE.Group).rotation.x += (speed / w.r) * dt; if (w.front) w.o.rotation.y = steer * 0.45; }
     const s = Math.min(1, Math.abs(speed) / 14); this.lean += ((this.kind === 'bike' ? -0.5 : 0.055) * steer * s - this.lean) * Math.min(1, dt * 7); this.pitch += ((brake ? 0.035 : 0) - this.pitch) * Math.min(1, dt * 6); this.tilt.rotation.set(this.pitch, 0, this.lean); if (this.kind === 'bike') for (const w of this.wheels) w.o.rotation.z = this.lean; this.tail.color.set('#ff2413').multiplyScalar(brake ? 5 : 1.5);

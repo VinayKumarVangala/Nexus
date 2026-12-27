@@ -42,7 +42,7 @@ export class Store {
   }
   create(name: string, coat: string): { token: string; row: Row } {
     const token = randomBytes(24).toString('hex'), id = randomUUID(), code = this.freeCode();
-    const row: Row = { id, code, name, coat, tokens: 0, xp: 0, vehicles: [{ kind: 'car', paint: 'cream', engine: 0, grip: 0 }], paints: ['cream'],
+    const row: Row = { id, code, name, coat, tokens: 0, xp: 0, vehicles: (['car', 'bike'] as const).map(kind => ({ kind, paint: 'cream', engine: 0, grip: 0 })), paints: ['cream'],
       items: [], tickets: [], photos: [], raw: {}, case: newCase(), bestTrial: null };
     this.tx(() => {
       this.db.prepare('INSERT INTO players (id, token, code, name, data) VALUES (?, ?, ?, ?, ?)').run(id, hash(token), code, name, '{}');
@@ -55,7 +55,12 @@ export class Store {
     const r = this.db.prepare('SELECT id, code, name, tokens, data FROM players WHERE token = ?').get(hash(token)) as any;
     return r ? this.read(r) : null;
   }
-  private read(r: any): Row { return { ...JSON.parse(r.data), id: r.id, code: r.code, name: r.name, tokens: r.tokens }; }
+  private read(r: any): Row {
+    const row: Row = { ...JSON.parse(r.data), id: r.id, code: r.code, name: r.name, tokens: r.tokens };
+    // Progress saved before 0.4 may have no bike. Everyone has one now.
+    if (Array.isArray(row.vehicles) && !row.vehicles.some(v => v?.kind === 'bike')) row.vehicles.push({ kind: 'bike', paint: 'cream', engine: 0, grip: 0 });
+    return row;
+  }
   byCode(code: string): Row | null { const r = this.db.prepare('SELECT id, code, name, tokens, data FROM players WHERE code = ?').get(cleanCode(code)) as any; return r ? this.read(r) : null; }
   /** Gives a player a new secret token, when they move to another browser. The old one stops working. */
   newToken(id: string): string { const token = randomBytes(24).toString('hex'); this.db.prepare('UPDATE players SET token = ? WHERE id = ?').run(hash(token), id); return token; }

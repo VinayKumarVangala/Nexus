@@ -25,7 +25,7 @@ Needs Node 24 or newer. The first time only, run `npm install`. Then use `npm st
 
 | Key | Action | Key | Action |
 |---|---|---|---|
-| W A S D | Move or drive | V | Call your vehicle |
+| W A S D | Move or drive | V | Call a car or bike |
 | Mouse | Look | C | Camera |
 | Shift | Run | Tab | Case board |
 | Space | Jump, or handbrake | L | Rankings |
@@ -37,7 +37,9 @@ Needs Node 24 or newer. The first time only, run `npm install`. Then use `npm st
 
 X drops a parcel or abandons a race.
 
-**Phone as a controller:** join on the computer, then open the same link on your phone. Enter the player code shown at the top right of the computer's screen. The phone has a stick, a look area and buttons for everything, and becomes a pointer and keyboard when a window is open. Touches go through the game server on your own network, and the phone shows the delay.
+**Cars and bikes:** everyone has both. Each call brings one of three at random: an off-roader, an SUV or a sports car, or an off-road, sports or city bike. The sports ones are fastest, and the off-road ones hold the road best in rain. Paint and tuning apply to all three.
+
+**Phone as a controller:** join on the computer, then open the same link on your phone. Enter the player code shown at the top right of the computer's screen. The phone has a stick, a look area, a Sprint button you tap to run, and buttons for everything, and becomes a pointer and keyboard when a window is open. Touches go through the game server on your own network, and the phone shows the delay.
 
 **Gamepad:** plug one in and press a button. Left stick moves, right stick looks, triggers drive, A uses or selects, B jumps or closes, X gets in or out, Y calls a vehicle. Some browsers allow gamepads only on `localhost`.
 
@@ -89,6 +91,7 @@ With Docker, hosting needs the private host link from the start window. Without 
 - `shared/quests.ts` the side jobs: how each puzzle is made and checked
 - `shared/operation.ts`, `server/operation.ts`, `server/terminals.ts` the operation, host tools and terminal puzzles
 - `client/src/term.ts` first-person terminals, `ops.ts` their models, `opui.ts` board and endings, `host.ts` the control room
+- `client/src/vehicles.ts` the shapes of the cars and bikes; their speed and grip are in `shared/rules.ts`
 - `client/src/pad.ts` the phone controller, `input.ts` what phones and gamepads do in the game, `match.ts` starting and ending, `summary.ts` the picture
 - `server/saves.ts` save files, `tools/` the launcher and release tools
 - `data/` saved players and operations. Delete it to start over

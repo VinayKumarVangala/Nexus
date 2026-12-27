@@ -1,7 +1,11 @@
 # Changelog
 
-## 0.3.1 – 27 December 2026
+## 0.4.0 – 27 December 2026
 
+- Everyone now has a bike as well as a car. Progress saved in older versions gains one too
+- Each call brings one of three at random: an off-roader, SUV or sports car, or an off-road, sports or city bike. They look, sound and drive differently, and the off-road ones hold the road best in rain
+- The phone controller has a Sprint button: tap to run, tap again or let go of the stick to stop. Pushing the stick all the way now walks
+- Pale paint no longer glares in full sun
 - Hosting is now the main button on the host page, and the control room can open the game in a second window
 - The host link also works in a tab that already shows the game, and the browser remembers it
 - Clearer messages when a page cannot host, or is waiting for the host
