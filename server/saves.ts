@@ -49,5 +49,5 @@ export function importSave(store: Store, file: Buffer): { players: number; at: n
   return { players: s.tables.players.length, at: s.at };
 }
 
-// "node server/saves.ts" writes the current progress to standard output. The start script uses it.
-if (import.meta.main) { const store = new Store(join(process.env.NEXUS_DATA ?? 'data', 'nexus.db')); process.stdout.write(exportSave(store)); store.close(); }
+// "node server/saves.ts" writes the current progress to standard output, and "--erase" deletes it. The start script uses both.
+if (import.meta.main) { const store = new Store(join(process.env.NEXUS_DATA ?? 'data', 'nexus.db')); if (process.argv.includes('--erase')) wipe(store); else process.stdout.write(exportSave(store)); store.close(); }

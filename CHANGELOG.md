@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 – 27 December 2026
+
+- Phones that open the link become controllers, paired with a five-character player code. Gamepads work too
+- The host starts each match: continue, new game or load game. Ending a match asks whether to save
+- One save file holds everyone's progress and can be loaded on another computer
+- Match length, difficulty and two competing crews
+- Two hints for every part of a terminal, paid for with contribution
+- Players rejoin by themselves after a dropped connection
+- Kick for five minutes, or ban for the match
+- The ending can be saved as a picture
+- New icon, `NEXUS.exe`, and a release that needs no building
+
 ## 0.2.0 – 27 December 2026
 
 - Runs in Docker, with `start-nexus.bat` and `stop-nexus.bat` for Windows

@@ -68,17 +68,31 @@ set "NEXUS_LINKS="
 if defined ip set "NEXUS_LINKS=http://%ip%:%NEXUS_PORT%"
 
 rem ---- 4. Game ----
-echo   [3/4] Preparing the game. The first time downloads what it needs...
+if not exist nexus-game.tar.gz goto :build
+echo   [3/4] Preparing the game...
+set "image="
+for /f "delims=" %%i in ('docker compose config --images ^<nul 2^>nul') do set "image=%%i"
+docker image inspect "%image%" >nul 2>nul
+if not errorlevel 1 goto :up
+docker load --quiet --input nexus-game.tar.gz
+if errorlevel 1 (
+  echo   nexus-game.tar.gz could not be read. Download the release again, then try once more.
+  goto :fail
+)
+goto :up
+:build
+echo   [3/4] Building the game. The first time downloads what it needs...
 docker compose build --quiet <nul
 if errorlevel 1 (
   echo   The game could not be built. Check your internet connection and the message above.
   goto :fail
 )
+:up
 echo   [4/4] Opening the city gates...
-docker compose up -d --wait --wait-timeout 90 <nul >nul 2>nul
+docker compose up -d --no-build --wait --wait-timeout 90 <nul >nul 2>nul
 if errorlevel 1 (
   echo   The game did not start. This is what it said:
-  docker compose up -d
+  docker compose up -d --no-build
   docker compose logs --tail 20
   goto :fail
 )
@@ -99,10 +113,12 @@ if defined ip (
   echo   No network found. Only this computer can play for now.
 )
 echo.
+echo   PHONES open the same link and become controllers.
+echo.
 echo   PLAY on this computer:
 echo        http://localhost:%NEXUS_PORT%
 echo.
-echo   HOST this match. Keep this link to yourself:
+echo   HOST the match and start it. Keep this link to yourself:
 echo        http://localhost:%NEXUS_PORT%/#host=%key%
 echo.
 echo   Friends cannot connect? See docs\HOSTING.md.
@@ -114,9 +130,34 @@ echo   You can close this window and the game keeps running.
 echo.
 choice /c SK /n /m "  Press S to stop the game, or K to keep it running and close this window: "
 if errorlevel 2 exit /b 0
+echo   Stopping the game...
 docker compose stop >nul 2>nul
-echo   Stopped. Everyone's progress is saved. See you soon!
-ping -n 4 127.0.0.1 >nul
+echo.
+choice /c YN /n /m "  Save everyone's progress? [Y/N] "
+if errorlevel 2 goto :erase
+:save
+if not exist saves mkdir saves
+for /f "delims=" %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd-HHmmss"') do set "file=saves\nexus-%%d.nexus"
+docker compose run --rm --no-deps -T game node server/saves.ts <nul >"%file%" 2>nul
+if errorlevel 1 goto :nocopy
+echo   Saved on this computer. A copy to keep or move to another computer is here:
+echo        "%cd%\%file%"
+echo   See you soon!
+goto :bye
+:nocopy
+del "%file%" >nul 2>nul
+echo   Progress is kept on this computer, but the extra copy could not be written.
+goto :bye
+:erase
+echo.
+echo   This erases the money, vehicles and progress of every player. It cannot be undone.
+choice /c EK /n /m "  Press E to erase everything, or K to keep it: "
+if errorlevel 2 goto :save
+docker compose run --rm --no-deps -T game node server/saves.ts --erase <nul >nul 2>nul
+if errorlevel 1 (echo   The progress could not be erased.) else echo   Everything is erased. The next match starts fresh.
+:bye
+echo.
+ping -n 6 127.0.0.1 >nul
 exit /b 0
 
 rem ---- Install Docker ----
